@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import { bundledHelp } from './vite.help.ts'
 
 // Build-time instance identity. Anything other than an explicit "main" renders the DUMMY badge.
 const instance = process.env.PHOTOBOOTH_INSTANCE === 'main' ? 'main' : 'dummy'
@@ -13,7 +14,7 @@ const proxy = {
 }
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [bundledHelp(), react()],
   define: {
     __PHOTOBOOTH_INSTANCE__: JSON.stringify(instance),
   },

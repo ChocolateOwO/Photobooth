@@ -62,6 +62,9 @@ export function AdminLayout({ username, onLogout, children }: AdminLayoutProps) 
             <Link to="/admin/system" className={styles.navLink}>
               System
             </Link>
+            <a href="/help/index.html" target="_blank" rel="noreferrer" className={styles.navLink}>
+              Help
+            </a>
           </nav>
           <button
             type="button"
