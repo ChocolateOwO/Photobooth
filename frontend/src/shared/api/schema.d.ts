@@ -742,6 +742,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/booth/camera/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Booth Source */
+        get: operations["booth_source_api_booth_camera_source_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/booth/decorations": {
         parameters: {
             query?: never;
@@ -1398,6 +1415,11 @@ export interface components {
         CameraChoice: {
             /** Index */
             index?: number | null;
+        };
+        /** CameraSourceResponse */
+        CameraSourceResponse: {
+            /** Hub */
+            hub: boolean;
         };
         /** CaptureResponse */
         CaptureResponse: {
@@ -4406,6 +4428,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    booth_source_api_booth_camera_source_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CameraSourceResponse"];
                 };
             };
         };

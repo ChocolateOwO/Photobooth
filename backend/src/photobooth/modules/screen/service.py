@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from photobooth.core.kiosk_pairing import DeviceCredentialRegistry
 from photobooth.modules.screen.domain import (
+    HUB_CAMERA_INDEX_BASE,
     TV_CODE_DIGITS,
     TV_CODE_MAX_TRIES,
     TV_CODE_TTL_SECONDS,
@@ -34,6 +35,11 @@ class PcCameraService:
 
     def chosen(self) -> int | None:
         return self._choice.load()
+
+    def chosen_is_hub(self) -> bool:
+        """True when the chosen camera is one the Mice Hub shares (the PC must not open it)."""
+        index = self._choice.load()
+        return index is not None and index >= HUB_CAMERA_INDEX_BASE
 
     def choose(self, index: int | None) -> None:
         self._choice.save(index)

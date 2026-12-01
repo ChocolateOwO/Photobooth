@@ -12,6 +12,8 @@ from typing import Protocol
 TV_CODE_DIGITS = 6
 TV_CODE_TTL_SECONDS = 120.0
 TV_CODE_MAX_TRIES = 5
+# Cameras the Mice Hub shares (opt-in) are numbered from here up; this PC's own are below.
+HUB_CAMERA_INDEX_BASE = 100
 
 
 class CameraUnavailableError(Exception):

@@ -52,6 +52,9 @@ class AppSettings(BaseSettings):
     # screens only (never Admin) and the photos come from this PC's camera. Unset: no listener.
     screen_host: str = "0.0.0.0"  # noqa: S104 - the TV screen listener is LAN-facing by intent
     screen_port: int | None = Field(default=None, ge=1, le=65535)
+    # Opt-in: the Mice Hub on this PC (e.g. http://127.0.0.1:8642). Its shared cameras are then
+    # listed next to this PC's own in Admin, so the booth and the Hub never fight over one webcam.
+    hub_url: str | None = None
 
     frontend_dist: Path | None = None
     git_commit: str | None = None

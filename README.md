@@ -111,6 +111,26 @@ reachable from the TV.
 4. On the TV's browser, open the address the panel shows (`http://<this PC's address>:8125/tv`),
    type the code, and press **Connect**. The TV opens the booth and stays paired.
 
+### Using a camera the Mice Hub shares (optional)
+
+If the Mice Hub runs on the booth PC and already holds the webcam, Windows lets only one program
+open it. To avoid the fight, let the booth take pictures from the Hub's shared copy:
+
+1. Add the Hub's address to `C:\Photobooth\Main\config\photobooth.env` and restart the booth:
+
+   ```
+   PHOTOBOOTH_HUB_URL=http://127.0.0.1:8642
+   ```
+
+   Only `http://` on this PC (`127.0.0.1`, `::1` or `localhost`) with a port is accepted; anything
+   else is ignored. Without the line nothing changes.
+2. In Admin → **Test booth** → **TV screen**, the camera list now also shows **Hub: <name>**
+   entries. Choose one. The booth (on this PC and on a TV) then takes its pictures through the
+   booth server from the Hub's stream; the browser does not open the webcam. Choose one of this
+   PC's own cameras to go back.
+
+The Hub must be running; if it is off or busy the booth says the camera is unavailable.
+
 The code expired or the TV forgot the pairing (browser data cleared)? Click **Show a new TV code**
 and do step 4 again. Nothing appears on the TV? Check that the TV and the PC are on the same Wi-Fi
 and that the network does not isolate clients.

@@ -317,7 +317,7 @@
           "index": {
             "anyOf": [
               {
-                "maximum": 9.0,
+                "maximum": 899.0,
                 "minimum": 0.0,
                 "type": "integer"
               },
@@ -329,6 +329,19 @@
           }
         },
         "title": "CameraChoice",
+        "type": "object"
+      },
+      "CameraSourceResponse": {
+        "properties": {
+          "hub": {
+            "title": "Hub",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hub"
+        ],
+        "title": "CameraSourceResponse",
         "type": "object"
       },
       "CaptureResponse": {
@@ -5974,6 +5987,27 @@
           }
         },
         "summary": "Booth Frame",
+        "tags": [
+          "screen"
+        ]
+      }
+    },
+    "/api/booth/camera/source": {
+      "get": {
+        "operationId": "booth_source_api_booth_camera_source_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CameraSourceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Booth Source",
         "tags": [
           "screen"
         ]

@@ -106,6 +106,7 @@ def test_openapi_lists_only_expected_public_paths(kiosk_client: TestClient) -> N
         "/api/admin/retention/events/{profile_id}/remove",
         "/api/admin/system",
         "/api/booth/camera/frame.jpg",
+        "/api/booth/camera/source",
         "/api/admin/screen",
         "/api/admin/screen/cameras",
         "/api/admin/screen/camera",

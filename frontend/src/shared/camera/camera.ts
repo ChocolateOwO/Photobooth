@@ -329,6 +329,42 @@ export class PcCamera implements CameraSource {
   }
 }
 
+const SOURCE_PATH = '/api/booth/camera/source'
+
+/**
+ * The booth PC's own screen. Its camera is the PC's browser camera, unless the organizer chose a
+ * camera the Mice Hub shares: the Hub already holds that webcam, so the browser must not open it
+ * too. Then the pictures come from the booth server, exactly as on a TV. Any doubt (no answer, an
+ * odd answer) keeps the browser camera, so nothing changes where the Hub is not used.
+ */
+export class HubAwareBrowserCamera extends BrowserCamera {
+  private readonly fetchSource: FrameFetcher
+
+  constructor(
+    fetcher: FrameFetcher = (path) =>
+      fetch(path, { credentials: 'same-origin', cache: 'no-store' }),
+  ) {
+    super()
+    this.fetchSource = fetcher
+  }
+
+  private async hubChosen(): Promise<boolean> {
+    try {
+      const response = await this.fetchSource(SOURCE_PATH)
+      if (!response.ok) return false
+      const body: unknown = await response.json()
+      return typeof body === 'object' && body !== null && (body as { hub?: unknown }).hub === true
+    } catch {
+      return false
+    }
+  }
+
+  override async open(deviceId?: string): Promise<CameraView> {
+    if (await this.hubChosen()) return new PcCamera(this.fetchSource).open()
+    return super.open(deviceId)
+  }
+}
+
 const THIS_MACHINE = new Set(['127.0.0.1', 'localhost', '::1', '[::1]'])
 
 export const CAMERA_DEVICE_SETTING = 'pb.booth.cameraDevice'
@@ -358,5 +394,5 @@ export function rememberCamera(deviceId: string | null): void {
  * so a booth can never quietly photograph generated pictures.
  */
 export function chooseCamera(hostname: string = window.location.hostname): CameraSource {
-  return THIS_MACHINE.has(hostname) ? new BrowserCamera() : new PcCamera()
+  return THIS_MACHINE.has(hostname) ? new HubAwareBrowserCamera() : new PcCamera()
 }

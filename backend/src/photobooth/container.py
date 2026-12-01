@@ -98,6 +98,7 @@ from photobooth.modules.retention.files import InstanceFolders
 from photobooth.modules.retention.repository import SqlRetentionRepository
 from photobooth.modules.retention.service import RetentionService
 from photobooth.modules.screen.domain import TvAddress
+from photobooth.modules.screen.hub import HubCameras, parse_hub_url
 from photobooth.modules.screen.opencv import JsonCameraChoiceStore, OpenCvCameras
 from photobooth.modules.screen.service import PcCameraService, TvPairingService
 from photobooth.modules.sessions.domain import (
@@ -925,6 +926,12 @@ class _CaptureFiles:
         return self._storage.size(StorageKey(key))
 
 
+def _hub_cameras(hub_url: str | None) -> HubCameras | None:
+    """The Mice Hub's shared cameras, or None when no valid loopback Hub address is configured."""
+    base = parse_hub_url(hub_url)
+    return HubCameras(base) if base else None
+
+
 class Container:
     """Owns process-lifetime resources for one instance."""
 
@@ -951,7 +958,8 @@ class Container:
         self.kiosk_pairing_service = KioskPairingService(self.pairing)
         self.tv_pairing = TvPairingService(self.device_credentials, clock=clock)
         self.pc_cameras = PcCameraService(
-            OpenCvCameras(), JsonCameraChoiceStore(settings.config_dir / "pc-camera.json")
+            OpenCvCameras(_hub_cameras(settings.hub_url)),
+            JsonCameraChoiceStore(settings.config_dir / "pc-camera.json"),
         )
         self.launcher = LauncherCredential(
             RuntimeSecretFile(settings.runtime_dir, LAUNCHER_TOKEN_FILENAME)

@@ -19,7 +19,12 @@ from typing import Any
 
 import cv2
 
-from photobooth.modules.screen.domain import CameraUnavailableError, PcCameraInfo
+from photobooth.modules.screen.domain import (
+    HUB_CAMERA_INDEX_BASE,
+    CameraUnavailableError,
+    PcCameraInfo,
+)
+from photobooth.modules.screen.hub import HubCamera, HubCameras
 
 log = logging.getLogger("photobooth.screen")
 
@@ -33,6 +38,7 @@ IDLE_SECONDS = 20.0
 FIRST_FRAME_SECONDS = 5.0
 STALE_SECONDS = 2.0
 LIST_CACHE_SECONDS = 30.0
+HUB_RETRY_SECONDS = 5.0  # a Hub that is off is not asked again for every picture
 
 
 # Windows lists video capture devices in the order OpenCV numbers them; asked through PowerShell
@@ -76,8 +82,9 @@ def camera_names() -> list[str]:
 class _Reader:
     """One open camera, read continuously on its own thread."""
 
-    def __init__(self, index: int) -> None:
+    def __init__(self, index: int, source: str | None = None) -> None:
         self.index = index
+        self._source = source  # a Hub stream address; None means this PC's camera `index`
         self._lock = threading.Lock()
         self._latest: Any = None
         self._latest_at = 0.0
@@ -99,17 +106,22 @@ class _Reader:
             self._last_used = time.monotonic()
 
     def _run(self) -> None:
-        capture = cv2.VideoCapture(self.index, cv2.CAP_DSHOW)
-        if not capture.isOpened():
-            capture.release()
-            capture = cv2.VideoCapture(self.index)
+        if self._source is not None:
+            # The Hub already holds the webcam and shares it as MJPEG; no mode to ask for.
+            capture = cv2.VideoCapture(self._source, cv2.CAP_FFMPEG)
+        else:
+            capture = cv2.VideoCapture(self.index, cv2.CAP_DSHOW)
+            if not capture.isOpened():
+                capture.release()
+                capture = cv2.VideoCapture(self.index)
         try:
             if not capture.isOpened():
                 self.failed = True
                 return
-            capture.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter.fourcc(*"MJPG"))
-            capture.set(cv2.CAP_PROP_FRAME_WIDTH, CAPTURE_WIDTH)
-            capture.set(cv2.CAP_PROP_FRAME_HEIGHT, CAPTURE_HEIGHT)
+            if self._source is None:
+                capture.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter.fourcc(*"MJPG"))
+                capture.set(cv2.CAP_PROP_FRAME_WIDTH, CAPTURE_WIDTH)
+                capture.set(cv2.CAP_PROP_FRAME_HEIGHT, CAPTURE_HEIGHT)
             misses = 0
             while not self._stop.is_set():
                 ok, image = capture.read()
@@ -147,19 +159,39 @@ class _Reader:
 
 
 class OpenCvCameras:
-    def __init__(self) -> None:
+    def __init__(self, hub: HubCameras | None = None) -> None:
+        self._hub = hub  # None: no Hub, only this PC's own cameras
+        self._hub_known: dict[int, HubCamera] = {}
+        self._hub_asked_at: float | None = None
         self._readers: dict[int, _Reader] = {}
         self._lock = threading.Lock()
         self._listed: list[PcCameraInfo] = []
         self._listed_at: float | None = None
 
-    def _reader(self, index: int) -> _Reader:
+    def _reader(self, index: int, source: str | None = None) -> _Reader:
         with self._lock:
             reader = self._readers.get(index)
             if reader is None or not reader.alive():
-                reader = _Reader(index)
+                reader = _Reader(index, source)
                 self._readers[index] = reader
             return reader
+
+    def _hub_camera(self, index: int) -> HubCamera | None:
+        if self._hub is None:
+            return None
+        with self._lock:
+            known = self._hub_known.get(index)
+            recent = (
+                self._hub_asked_at is not None
+                and time.monotonic() - self._hub_asked_at < HUB_RETRY_SECONDS
+            )
+        if known is None and not recent:  # e.g. just after a restart, before anybody listed them
+            fresh = {camera.index: camera for camera in self._hub.list()}
+            with self._lock:
+                self._hub_known = fresh
+                self._hub_asked_at = time.monotonic()
+            known = fresh.get(index)
+        return known
 
     def available(self) -> list[PcCameraInfo]:
         now = time.monotonic()
@@ -179,15 +211,27 @@ class OpenCvCameras:
                     capture.release()
             name = names[index] if index < len(names) else f"Camera {index + 1}"
             found.append(PcCameraInfo(index=index, label=f"{index + 1}. {name}"))
+        if self._hub is not None:
+            shared = self._hub.list()
+            found.extend(PcCameraInfo(index=c.index, label=f"Hub: {c.name}") for c in shared)
+            with self._lock:
+                self._hub_known = {c.index: c for c in shared}
+                self._hub_asked_at = time.monotonic()
         with self._lock:
             self._listed = found
             self._listed_at = time.monotonic()
         return list(found)
 
     def frame(self, index: int, max_width: int | None) -> bytes:
-        if index < 0 or index >= PROBE_LIMIT:
+        if index >= HUB_CAMERA_INDEX_BASE:
+            shared = self._hub_camera(index)
+            if shared is None or self._hub is None:
+                raise CameraUnavailableError(f"no Hub camera {index}")
+            image = self._reader(index, self._hub.stream_url(shared.dev)).latest()
+        elif index < 0 or index >= PROBE_LIMIT:
             raise CameraUnavailableError(f"no camera {index}")
-        image = self._reader(index).latest()
+        else:
+            image = self._reader(index).latest()
         if image is None:
             raise CameraUnavailableError(f"camera {index} gives no picture")
         height, width = image.shape[:2]

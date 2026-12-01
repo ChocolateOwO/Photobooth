@@ -198,3 +198,26 @@ def test_a_paired_device_without_admin_login_can_not_choose(
         headers={"Origin": "http://127.0.0.1:18111", KEY_HEADER: key},
     )
     assert response.status_code == 401
+
+
+def test_a_hub_camera_can_be_chosen_and_the_booth_is_told_to_use_the_server(
+    kiosk_client: TestClient, container: Container, cameras: FakeCameras
+) -> None:
+    headers = login(kiosk_client, container)
+    # Nothing chosen, or one of this PC's own cameras: the PC's browser opens it itself.
+    assert kiosk_client.get("/api/booth/camera/source").json() == {"hub": False}
+    kiosk_client.put("/api/admin/screen/camera", json={"index": 1}, headers=headers)
+    assert kiosk_client.get("/api/booth/camera/source").json() == {"hub": False}
+    # A Hub camera number (100 and up) is accepted; the booth must then take pictures from the PC.
+    chosen = kiosk_client.put("/api/admin/screen/camera", json={"index": 345}, headers=headers)
+    assert chosen.status_code == 200
+    assert chosen.json()["camera_index"] == 345
+    source = kiosk_client.get("/api/booth/camera/source")
+    assert source.json() == {"hub": True}
+    assert source.headers["cache-control"] == "no-store"
+    too_high = kiosk_client.put("/api/admin/screen/camera", json={"index": 900}, headers=headers)
+    assert too_high.status_code == 422
+
+
+def test_the_camera_source_needs_a_paired_booth(tv_client: TestClient) -> None:
+    assert tv_client.get("/api/booth/camera/source").status_code == 401

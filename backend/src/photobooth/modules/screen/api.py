@@ -3,6 +3,7 @@
 - GET  /tv                                 a page on the TV: type the six-digit code from Admin
 - GET  /tv/pair?code=123456                pair the TV: device cookie + redirect /#pair-key=...
 - GET  /api/booth/camera/frame.jpg         newest picture of the chosen PC camera (paired booth)
+- GET  /api/booth/camera/source            {"hub": true} if the chosen camera is a Hub camera
 - GET  /api/admin/screen                   TV address and the chosen PC camera (admin)
 - GET  /api/admin/screen/cameras           this PC's cameras (admin)
 - PUT  /api/admin/screen/camera            choose the camera the TV booth photographs with (admin)
@@ -110,6 +111,10 @@ def booth_frame(cameras: Cameras, preview: Annotated[bool, Query()] = False) -> 
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "camera unavailable") from exc
 
 
+class CameraSourceResponse(BaseModel):
+    hub: bool
+
+
 class PcCameraResponse(BaseModel):
     index: int
     label: str
@@ -121,7 +126,13 @@ class ScreenResponse(BaseModel):
 
 
 class CameraChoice(BaseModel):
-    index: int | None = Field(default=None, ge=0, le=9)
+    index: int | None = Field(default=None, ge=0, le=899)
+
+
+@booth_camera_router.get("/source", response_model=CameraSourceResponse)
+def booth_source(cameras: Cameras, response: Response) -> CameraSourceResponse:
+    response.headers["Cache-Control"] = "no-store"
+    return CameraSourceResponse(hub=cameras.chosen_is_hub())
 
 
 class TvCodeResponse(BaseModel):
