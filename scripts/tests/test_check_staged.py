@@ -152,3 +152,21 @@ def test_guard_its_patterns_and_tests_pass_the_guard(repo: Path) -> None:
 def test_tracked_mode_scans_current_repository() -> None:
     result = _run(APP_ROOT, "--tracked")
     assert result.returncode == 0, result.stderr
+
+
+def test_factory_password_exception_is_exact(repo: Path) -> None:
+    path = "backend/src/photobooth/modules/auth/domain.py"
+    _stage(repo, path, 'FACTORY_DEFAULT_PASSWORD = "admin123"\n')
+    assert _run(repo).returncode == 0
+    _stage(repo, path, 'FACTORY_DEFAULT_PASSWORD = "another-value"\n')
+    assert _run(repo).returncode == 1
+    _stage(repo, path, 'FACTORY_DEFAULT_PASSWORD = "admin123"\n')
+    _stage(repo, "other.py", 'FACTORY_DEFAULT_PASSWORD = "admin123"\n')
+    assert _run(repo).returncode == 1
+
+
+def test_help_images_require_webp(repo: Path) -> None:
+    _stage(repo, "help/img/manual.webp", b"RIFF\x00\x00\x00\x00WEBP")
+    assert _run(repo).returncode == 0
+    _stage(repo, "help/img/other.bin", b"\x00\x01")
+    assert _run(repo).returncode == 1
