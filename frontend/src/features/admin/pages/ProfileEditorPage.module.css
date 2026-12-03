@@ -58,7 +58,7 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: stretch;
     height: calc(100vh - var(--editor-top, 200px) - 40px);
-    min-height: 360px;
+    min-height: 0;
   }
 
   .formColumn {
