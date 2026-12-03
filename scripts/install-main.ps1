@@ -278,8 +278,18 @@ try {
     }
     else {
         # Factory login (user decision 2026-12-03): admin / admin123. Change it in Admin after sign-in.
-        Invoke-Native $python (@('-m', 'photobooth', 'admin-set-password') + $intent + @('--factory-default')) $backend
-        Write-Host 'Admin login: admin / admin123 (change it after the first sign-in).'
+        # An older release tag has no --factory-default: then a random password is set and shown.
+        Push-Location $backend
+        try { $help = "$(& $python -m photobooth admin-set-password --help 2>&1)" } finally { Pop-Location }
+        if ($help -match 'factory-default') {
+            Invoke-Native $python (@('-m', 'photobooth', 'admin-set-password') + $intent + @('--factory-default')) $backend
+            Write-Host 'Admin login: admin / admin123 (the factory password; change it after the first sign-in).'
+        }
+        else {
+            $password = 'booth-' + [guid]::NewGuid().ToString('N')
+            Invoke-NativeWithLine -FilePath $python -Line $password -Arguments (@('-m', 'photobooth', 'admin-set-password') + $intent + @('--username', 'admin', '--password-stdin'))
+            Write-Host "Admin login: admin / $password (this release has no factory password; change it after the first sign-in)."
+        }
     }
 
     # ---- 5. first start and checks ----------------------------------------------------------------
