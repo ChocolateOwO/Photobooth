@@ -353,7 +353,7 @@ def cmd_admin_set_password(args: argparse.Namespace) -> int:
 def cmd_export_openapi(args: argparse.Namespace) -> int:
     app = create_kiosk_app(ServiceRegistry(), KioskAppOptions())
     text = json.dumps(app.openapi(), indent=2, sort_keys=True, ensure_ascii=False) + "\n"
-    Path(args.output).write_text(text, encoding="utf-8")
+    Path(args.output).write_text(text, encoding="utf-8", newline="\n")
     return 0
 
 
