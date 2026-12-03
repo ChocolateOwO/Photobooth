@@ -29,7 +29,11 @@ from photobooth.core.screen_gate import ScreenGateMiddleware
 from photobooth.core.sqlite_backup import SqliteBackupService
 from photobooth.core.web import ServiceRegistry
 from photobooth.main import KioskAppOptions, create_delivery_app, create_kiosk_app
-from photobooth.modules.auth.domain import PasswordPolicyError
+from photobooth.modules.auth.domain import (
+    FACTORY_DEFAULT_PASSWORD,
+    FACTORY_DEFAULT_USERNAME,
+    PasswordPolicyError,
+)
 from photobooth.modules.retention.domain import Trigger
 from photobooth.modules.system.repository import SqlAppMetaRepository
 
@@ -327,7 +331,16 @@ def cmd_admin_set_password(args: argparse.Namespace) -> int:
         try:
             guard.check_database(container.app_meta)
             try:
-                user = container.auth_service.set_password(args.username, _read_new_password(args))
+                if args.factory_default:
+                    user = container.auth_service.set_password(
+                        FACTORY_DEFAULT_USERNAME,
+                        FACTORY_DEFAULT_PASSWORD,
+                        min_length=len(FACTORY_DEFAULT_PASSWORD),
+                    )
+                else:
+                    user = container.auth_service.set_password(
+                        args.username, _read_new_password(args)
+                    )
             except PasswordPolicyError as exc:
                 print(f"photobooth: {exc}", file=sys.stderr)
                 return 2
@@ -370,6 +383,11 @@ def build_parser() -> argparse.ArgumentParser:
     pw.add_argument("--username", default="admin")
     pw.add_argument(
         "--password-stdin", action="store_true", help="read the password from the first stdin line"
+    )
+    pw.add_argument(
+        "--factory-default",
+        action="store_true",
+        help="set the factory login admin / admin123 (change it after the first sign-in)",
     )
     pw.set_defaults(func=cmd_admin_set_password)
 

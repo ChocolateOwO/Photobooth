@@ -14,6 +14,10 @@ from typing import Protocol
 MIN_PASSWORD_LENGTH = 12
 # Dummy dev profile only (user decision 2026-09-17): short local test passwords such as admin123.
 DEV_MIN_PASSWORD_LENGTH = 8
+# Factory login of a fresh install (user decision 2026-12-03): admin / admin123, to be changed by
+# the organizer. Only `admin-set-password --factory-default` may set it; typed passwords keep the policy.
+FACTORY_DEFAULT_USERNAME = "admin"
+FACTORY_DEFAULT_PASSWORD = "admin123"
 MAX_PASSWORD_LENGTH = 256
 USERNAME_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_.-]{2,31}$")
 

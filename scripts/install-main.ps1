@@ -23,6 +23,8 @@
 #                a passed (or not required) manual test. The owner's local evidence (the verify
 #                record, whose hash the tag carries, and the patch folder) is not part of a clone
 #                and is not asked for. Everything else is the same as the real install.
+#   -AskAdminPassword  type your own admin password (12+ characters, twice) instead of the factory
+#                login admin / admin123 (change it in Admin after the first sign-in).
 #   -AdminPasswordStdin  read the new admin password from the first line of standard input instead
 #                of asking twice at the keyboard (for unattended rehearsals; never stored).
 [CmdletBinding()]
@@ -33,7 +35,8 @@ param(
     [string] $MainRoot,
     [switch] $Rehearsal,
     [switch] $KeepRunning,
-    [switch] $AdminPasswordStdin
+    [switch] $AdminPasswordStdin,
+    [switch] $AskAdminPassword
 )
 
 . (Join-Path $PSScriptRoot 'lib\common.ps1')
@@ -269,9 +272,14 @@ try {
         # UTF-8 end to end, so a password with characters outside ASCII arrives as typed.
         Invoke-NativeWithLine -FilePath $python -Line $password -Arguments (@('-m', 'photobooth', 'admin-set-password') + $intent + @('--username', 'admin', '--password-stdin'))
     }
-    else {
+    elseif ($AskAdminPassword) {
         Write-Host 'Type the NEW Main admin password (12+ characters; not the Dummy one), twice:'
         Invoke-Native $python (@('-m', 'photobooth', 'admin-set-password') + $intent + @('--username', 'admin')) $backend
+    }
+    else {
+        # Factory login (user decision 2026-12-03): admin / admin123. Change it in Admin after sign-in.
+        Invoke-Native $python (@('-m', 'photobooth', 'admin-set-password') + $intent + @('--factory-default')) $backend
+        Write-Host 'Admin login: admin / admin123 (change it after the first sign-in).'
     }
 
     # ---- 5. first start and checks ----------------------------------------------------------------

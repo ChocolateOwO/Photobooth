@@ -44,8 +44,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-main.ps1 -Re
 ```
 
 The installer checks the release tag (approved commit, approval and test records), builds the booth
-into `C:\Photobooth\Main`, creates an empty database, and **asks you for a new admin password**
-(at least 12 characters, typed twice). It then starts the booth once, checks it, and stops it.
+into `C:\Photobooth\Main`, creates an empty database, and sets the factory admin login
+**`admin` / `admin123`** (change it in Admin after the first sign-in; `-AskAdminPassword` makes the
+installer ask for your own password instead, at least 12 characters, typed twice). It then starts the booth once, checks it, and stops it.
 It never overwrites an existing `Main` folder; if anything fails it moves the half-built folder
 aside to `Main.failed-<date>` and says why.
 
@@ -65,7 +66,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File C:\Photobooth\Main\app\scrip
 | Screen | Address (on the booth PC) |
 |---|---|
 | Booth (guests) | http://127.0.0.1:8121/booth |
-| Admin (organizers; user `admin`, your password) | http://127.0.0.1:8121/admin |
+| Admin (organizers; user `admin`, factory password `admin123` until you change it) | http://127.0.0.1:8121/admin |
 | Start page (version and health) | http://127.0.0.1:8121/ |
 
 First steps in Admin: Event Profiles → New profile (title, colours, photo sizes, countdown,

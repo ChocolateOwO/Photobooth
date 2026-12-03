@@ -103,3 +103,14 @@ def test_refuses_unmigrated_database_and_running_instance(
     with InstanceLock(thai_root / "data" / "instance.lock"):
         monkeypatch.setattr("sys.stdin", io.StringIO(PASSWORD + "\n"))
         assert main(args) == 2
+
+
+def test_factory_default_sets_admin_admin123_despite_the_prod_length_policy(
+    thai_root: Path,
+) -> None:
+    from argon2 import PasswordHasher
+
+    env = _init_env(thai_root)
+    assert main(["db-upgrade", "--env-file", str(env)]) == 0
+    assert main(["admin-set-password", "--env-file", str(env), "--factory-default"]) == 0
+    assert PasswordHasher().verify(_hash(thai_root), "admin123")
