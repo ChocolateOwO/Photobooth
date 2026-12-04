@@ -5,6 +5,7 @@ import { useEnterImmersive } from '../../shared/ui/immersive'
 import { Reconnecting } from './BoothSafety'
 import { useBoothServices } from './boothServices'
 import { BackToActivities } from './BackToActivities'
+import { useBackToActivities } from './useBackToActivities'
 import { useKioskMode, useServerReachable } from './kiosk'
 import styles from './BoothShell.module.css'
 
@@ -48,8 +49,12 @@ export function BoothShell({ children }: { children: ReactNode }) {
     }
   }, [online])
 
+  // The way back keeps a strip of its own at the top, so it never covers a screen's title.
+  const back = useBackToActivities(!booth.isTest)
+
   return (
     <div className={styles.shell} data-testid="booth-shell">
+      {back && <div className={styles.backBar}><BackToActivities href={back} /></div>}
       <div
         className={styles.screen}
         inert={!online}
@@ -60,7 +65,6 @@ export function BoothShell({ children }: { children: ReactNode }) {
       >
         {children}
       </div>
-      {!booth.isTest && <BackToActivities />}
       {!online && <Reconnecting ref={cover} />}
     </div>
   )
