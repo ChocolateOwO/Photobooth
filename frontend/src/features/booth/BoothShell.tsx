@@ -4,6 +4,7 @@ import { useApiClient } from '../../shared/api/ApiClientContext'
 import { useEnterImmersive } from '../../shared/ui/immersive'
 import { Reconnecting } from './BoothSafety'
 import { useBoothServices } from './boothServices'
+import { BackToActivities } from './BackToActivities'
 import { useKioskMode, useServerReachable } from './kiosk'
 import styles from './BoothShell.module.css'
 
@@ -59,6 +60,7 @@ export function BoothShell({ children }: { children: ReactNode }) {
       >
         {children}
       </div>
+      {!booth.isTest && <BackToActivities />}
       {!online && <Reconnecting ref={cover} />}
     </div>
   )
