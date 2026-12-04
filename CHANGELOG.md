@@ -2,6 +2,8 @@
 
 ## 2026-12-04 · Codex
 
+- A bookmarked Admin page on a MICE installation can pair through the Hub automatically.
+
 - Removed the environment badge from all booth screens.
 
 - MICE-managed booths use the Hub's camera when no camera is selected in the booth. The Hub's mount setting applies to the preview and the saved photo.

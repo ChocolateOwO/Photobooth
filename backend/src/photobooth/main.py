@@ -13,7 +13,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.responses import FileResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response as StarletteResponse
@@ -21,7 +21,7 @@ from starlette.responses import Response as StarletteResponse
 from photobooth import __version__
 from photobooth.core.config import KIOSK_ALLOWED_HOSTS
 from photobooth.core.host_guard import BodySizeLimitMiddleware, HostAllowlistMiddleware
-from photobooth.core.web import REGISTRY_STATE_KEY, ServiceRegistry
+from photobooth.core.web import REGISTRY_STATE_KEY, ServiceRegistry, is_device_paired
 from photobooth.modules.activity.api import AdminAudit, registry_service
 from photobooth.modules.activity.api import router as activity_router
 from photobooth.modules.assets.api import router as assets_router
@@ -53,6 +53,7 @@ class KioskAppOptions:
     allowed_hosts: tuple[str, ...] = KIOSK_ALLOWED_HOSTS
     max_request_bytes: int = 15 * 1024 * 1024
     frontend_dist: Path | None = None
+    hub_admin_entry: str | None = None
 
 
 def create_kiosk_app(registry: ServiceRegistry, options: KioskAppOptions) -> FastAPI:
@@ -90,7 +91,7 @@ def create_kiosk_app(registry: ServiceRegistry, options: KioskAppOptions) -> Fas
     app.include_router(booth_test_sessions_router)
 
     if options.frontend_dist is not None and (options.frontend_dist / "index.html").is_file():
-        _mount_spa(app, options.frontend_dist)
+        _mount_spa(app, options.frontend_dist, options.hub_admin_entry)
 
     # Outermost first: Host check runs before anything else, then the body cap.
     # Innermost: it sees which admin route answered, after the change has succeeded.
@@ -100,15 +101,17 @@ def create_kiosk_app(registry: ServiceRegistry, options: KioskAppOptions) -> Fas
     return app
 
 
-def _mount_spa(app: FastAPI, dist: Path) -> None:
+def _mount_spa(app: FastAPI, dist: Path, hub_admin_entry: str | None = None) -> None:
     assets = dist / "assets"
     if assets.is_dir():
         app.mount("/assets", StaticFiles(directory=assets), name="assets")
     index = dist / "index.html"
     dist_real = dist.resolve()
 
-    @app.get("/{path:path}", include_in_schema=False)
-    def spa(path: str) -> FileResponse:
+    @app.get("/{path:path}", include_in_schema=False, response_model=None)
+    def spa(path: str, request: Request) -> FileResponse | RedirectResponse:
+        if path.rstrip("/") == "admin" and hub_admin_entry and not is_device_paired(request):
+            return RedirectResponse(hub_admin_entry, headers={"Cache-Control": "no-store"})
         if path.startswith(("api/", "kiosk/")):
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
         candidate = (dist / path).resolve()

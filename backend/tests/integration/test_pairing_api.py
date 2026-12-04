@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import time
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 
@@ -17,6 +18,22 @@ def _rotate_and_read(client: TestClient, container: Container) -> str:
     response = client.post("/kiosk/pairing-code/rotate", headers=_launcher(container))
     assert response.status_code == 204
     return container.pairing_store.path.read_text(encoding="utf-8")
+
+
+
+def test_managed_admin_recovers_unpaired_browser_through_hub(
+    tmp_path: Path, container: Container
+) -> None:
+    (tmp_path / "index.html").write_text("<h1>Photobooth</h1>", encoding="utf-8")
+    entry = "http://127.0.0.1:8642/app/photobooth/?enter=admin"
+    options = KioskAppOptions(frontend_dist=tmp_path, hub_admin_entry=entry)
+    with TestClient(create_kiosk_app(container.registry, options), base_url="http://127.0.0.1") as client:
+        assert client.get("/", follow_redirects=False).status_code == 200
+        response = client.get("/admin", follow_redirects=False)
+        assert response.status_code == 307 and response.headers["location"] == entry
+        code = _rotate_and_read(client, container)
+        assert client.get(f"/kiosk/pair?code={code}", follow_redirects=False).status_code == 303
+        assert client.get("/admin", follow_redirects=False).status_code == 200
 
 
 def test_rotate_requires_launcher_credential(
