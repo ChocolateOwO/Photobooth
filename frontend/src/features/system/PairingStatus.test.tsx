@@ -17,7 +17,7 @@ function renderStatus(paired: boolean, key: string | null) {
     store(key),
   )
   render(
-    <App instance="dummy" apiClient={api}>
+    <App apiClient={api}>
       <PairingStatus />
     </App>,
   )

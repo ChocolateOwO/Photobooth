@@ -2,7 +2,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { bundledHelp } from './vite.help.ts'
 
-// Build-time instance identity. Anything other than an explicit "main" renders the DUMMY badge.
+// Build-time instance identity for pairing and health checks.
 const instance = process.env.PHOTOBOOTH_INSTANCE === 'main' ? 'main' : 'dummy'
 const kioskPort = Number(process.env.PHOTOBOOTH_KIOSK_PORT ?? '8111')
 const kioskTarget = `http://127.0.0.1:${kioskPort}`

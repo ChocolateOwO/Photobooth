@@ -156,13 +156,11 @@ test('Admin steps aside while the test runs and comes back when it is left', asy
   // Setting the test up is an ordinary Admin page.
   await expect(page.getByRole('navigation')).toBeVisible()
   await expect(page.getByText('Signed in as admin')).toBeVisible()
-  await expect(page.getByTestId('dummy-badge')).toBeVisible()
 
   await runTest(page, TRIED)
   // Running it, the booth is the whole display: no header, no navigation, no badge, no scrolling.
   await expect(page.getByRole('navigation')).toHaveCount(0)
   await expect(page.getByText('Signed in as admin')).toHaveCount(0)
-  await expect(page.getByTestId('dummy-badge')).toHaveCount(0)
   await expect(page.locator('html')).toHaveAttribute('data-booth-immersive', '')
   const shell = (await page.getByTestId('booth-shell').boundingBox()) as {
     width: number
@@ -181,7 +179,6 @@ test('Admin steps aside while the test runs and comes back when it is left', asy
   await page.getByRole('button', { name: 'Exit test' }).click()
   await expect(page.getByRole('button', { name: 'Start booth test' })).toBeVisible()
   await expect(page.getByRole('navigation')).toBeVisible()
-  await expect(page.getByTestId('dummy-badge')).toBeVisible()
   await expect(page.locator('html')).not.toHaveAttribute('data-booth-immersive', '')
 })
 
@@ -199,7 +196,6 @@ test('the organizer test and the guest booth are one and the same screen', async
   // And leaving the booth address gives the app back.
   await page.goto('/admin')
   await expect(page.locator('html')).not.toHaveAttribute('data-booth-immersive', '')
-  await expect(page.getByTestId('dummy-badge')).toBeVisible()
 })
 
 test('leaving the test takes its data with it, however often it is run', async ({ page }) => {

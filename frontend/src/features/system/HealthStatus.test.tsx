@@ -15,7 +15,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 function renderWith(fetcher: Fetcher, expected: 'dummy' | 'main' = 'dummy') {
   return render(
-    <App instance={expected} apiClient={createApiClient(fetcher)}>
+    <App apiClient={createApiClient(fetcher)}>
       <HealthStatus expectedInstance={expected} />
     </App>,
   )

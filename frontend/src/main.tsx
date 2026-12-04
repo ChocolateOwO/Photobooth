@@ -30,7 +30,7 @@ const adminClient = createAdminApiClient(undefined, deviceKeys)
 
 createRoot(root).render(
   <StrictMode>
-    <App instance={buildInstance} apiClient={apiClient} adminClient={adminClient}>
+    <App apiClient={apiClient} adminClient={adminClient}>
       <RouterProvider router={router} />
     </App>
   </StrictMode>,

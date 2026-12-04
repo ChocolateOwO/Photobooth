@@ -25,7 +25,7 @@ export function renderAdmin(
   const adminClient = createAdminApiClient(server.fetcher, keys)
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   const view = render(
-    <App instance="dummy" apiClient={createApiClient(server.fetcher, keys)} adminClient={adminClient}>
+    <App apiClient={createApiClient(server.fetcher, keys)} adminClient={adminClient}>
       <RouterProvider router={router} />
     </App>,
   )

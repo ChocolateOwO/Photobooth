@@ -31,12 +31,11 @@ async function freshPairingCode(baseURL: string): Promise<string> {
   throw new Error('could not rotate pairing code')
 }
 
-test('shell loads with DUMMY badge and API OK, then pairs the kiosk', async ({ page, baseURL }) => {
+test('shell loads with API OK, then pairs the kiosk', async ({ page, baseURL }) => {
   expect(instanceRoot).not.toBe('')
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Photobooth' })).toBeVisible()
-  await expect(page.getByTestId('dummy-badge')).toBeVisible()
-  await expect(page.getByTestId('dummy-badge')).toHaveText('DUMMY')
+  await expect(page.getByTestId('dummy-badge')).toHaveCount(0)
   await expect(page.getByTestId('health-status')).toHaveText('API OK')
   await expect(page.getByTestId('pairing-status')).toContainText('Kiosk not paired')
 
@@ -48,7 +47,7 @@ test('shell loads with DUMMY badge and API OK, then pairs the kiosk', async ({ p
   await expect(page).toHaveURL(/\/$/) // fragment captured and stripped from the address bar
   expect(new URL(page.url()).hash).toBe('')
   await expect(page.getByTestId('pairing-status')).toHaveText('Kiosk paired')
-  await expect(page.getByTestId('dummy-badge')).toBeVisible()
+  await expect(page.getByTestId('dummy-badge')).toHaveCount(0)
 
   // The key lives only in this origin's storage; the status endpoint reveals nothing but "paired".
   const stored = await page.evaluate(() => window.localStorage.getItem('photobooth.deviceKey.dummy'))

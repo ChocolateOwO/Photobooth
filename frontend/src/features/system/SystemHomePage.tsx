@@ -32,7 +32,7 @@ function Version() {
   const v = version.data
   return (
     <p data-testid="version" style={{ color: 'var(--pb-color-muted)' }}>
-      Version {v.app_version} · API {v.api_version} · {v.instance} · database{' '}
+      Version {v.app_version} · API {v.api_version} · database{' '}
       {v.schema_revision ?? 'unknown'} · code {v.git_commit ? v.git_commit.slice(0, 12) : 'unknown'}
     </p>
   )

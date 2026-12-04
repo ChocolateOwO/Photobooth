@@ -170,14 +170,12 @@ describe('Admin "Test booth"', () => {
     // Setting the test up is an ordinary Admin page.
     expect(await screen.findByRole('navigation')).toBeInTheDocument()
     expect(screen.getByText(/Signed in as/)).toBeInTheDocument()
-    expect(screen.getByTestId('dummy-badge')).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Start booth test' }))
     await screen.findByTestId('booth-shell')
     // Running it is the participant's whole display: no header, no navigation, no badge.
     expect(screen.queryByRole('navigation')).toBeNull()
     expect(screen.queryByText(/Signed in as/)).toBeNull()
-    expect(screen.queryByTestId('dummy-badge')).toBeNull()
     expect(document.documentElement).toHaveAttribute('data-booth-immersive')
     // Only the mark and the way out stay on top.
     expect(screen.getByTestId('test-banner')).toHaveTextContent('TEST')
@@ -185,7 +183,6 @@ describe('Admin "Test booth"', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Exit test' }))
     expect(await screen.findByRole('button', { name: 'Start booth test' })).toBeInTheDocument()
     expect(screen.getByRole('navigation')).toBeInTheDocument()
-    expect(screen.getByTestId('dummy-badge')).toBeInTheDocument()
     expect(document.documentElement).not.toHaveAttribute('data-booth-immersive')
   })
 
