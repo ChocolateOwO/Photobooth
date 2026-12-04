@@ -2,6 +2,7 @@ import type { SystemDetails } from '../../../shared/api/adminClient'
 import { PillButton } from '../components/ui/Controls'
 import { useSystemDetails } from '../api/hooks'
 import { when } from '../activityText'
+import { DrivePanel } from './DrivePanel'
 import styles from './SystemPage.module.css'
 
 /**
@@ -108,6 +109,7 @@ export function SystemPage() {
         </p>
       )}
       {details.data && <Details s={details.data} />}
+      <DrivePanel />
     </div>
   )
 }

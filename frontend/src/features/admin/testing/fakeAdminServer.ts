@@ -189,6 +189,15 @@ export class FakeAdminServer {
   /** Visits each deleted event still has; removal requests are kept for the tests. */
   eventVisits = new Map<string, number>()
   eventRemovals: { id: string; body: unknown }[] = []
+  driveStatus = {
+    state: 'off',
+    connected: false,
+    client_saved: false,
+    login_url: null as string | null,
+    folder_url: null as string | null,
+    error: null as string | null,
+    event_folders: {} as Record<string, string>,
+  }
   systemDetails: SystemDetails = {
     instance: 'dummy',
     profile: 'dev',
@@ -513,6 +522,9 @@ export class FakeAdminServer {
 
     if (method !== 'GET' && headers[DEVICE_KEY_HEADER] !== DEVICE_KEY) {
       return json({ detail: 'device key invalid' }, 403)
+    }
+    if (path === '/api/admin/drive' && method === 'GET') {
+      return this.signedIn ? json(this.driveStatus) : json({ detail: 'admin login required' }, 401)
     }
     if (path === '/api/admin/system' && method === 'GET') {
       return this.signedIn ? json(this.systemDetails) : json({ detail: 'admin login required' }, 401)

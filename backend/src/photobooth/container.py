@@ -70,6 +70,14 @@ from photobooth.modules.delivery.domain import (
     DeliveryNotFoundError,
     DeliveryUnavailableError,
 )
+from photobooth.modules.delivery.drive import (
+    DRIVE_CONFIG_NAME,
+    DriveDelivery,
+    DriveError,
+    ExportFile,
+)
+from photobooth.modules.delivery.drive_setup import LocalDriveSetup
+from photobooth.modules.delivery.drive_setup_domain import DriveSetup
 from photobooth.modules.delivery.qr import SegnoQrEncoder
 from photobooth.modules.delivery.repository import SqlDeliveryTokenRepository
 from photobooth.modules.delivery.service import DeliveryService, RequestBudget
@@ -628,6 +636,66 @@ class _DeliveredOutputs:
         return self._storage.get(StorageKey(output.storage_key))
 
 
+class _VisitDownloads:
+    def __init__(self, sessions: SqlSessionRepository, storage: LocalStorageProvider) -> None:
+        self._sessions = sessions
+        self._storage = storage
+        self._finished = _DeliveredOutputs(sessions, storage)
+
+    def event_of(self, session_id: str) -> str | None:
+        visit = self._sessions.get(session_id)
+        return visit.event_profile_id if visit else None
+
+    def _rendered(self, session_id: str) -> list[OutputAsset]:
+        return [
+            output
+            for output in self._sessions.outputs(session_id)
+            if output.status is OutputStatus.OK and not output.file_deleted_at
+        ]
+
+    @staticmethod
+    def _capture_ids(outputs: list[OutputAsset]) -> list[str]:
+        # Accepted shots as recorded by the render, never superseded retakes.
+        return list(dict.fromkeys(capture for output in outputs for capture in output.capture_ids))
+
+    def plan(self, session_id: str) -> tuple[datetime, list[ExportFile]]:
+        outputs = self._rendered(session_id)
+        if not outputs:
+            raise DeliveryUnavailableError("this visit has no finished photos")
+        files = [
+            ExportFile(f"capture:{capture}", f"photo-{index:02d}.jpg", "image/jpeg")
+            for index, capture in enumerate(self._capture_ids(outputs), start=1)
+        ]
+        files.extend(
+            ExportFile(f"output:{output.id}", f"framed-{output.output_index:02d}.jpg", "image/jpeg")
+            for output in outputs
+        )
+        files.append(ExportFile("animation", "animation.gif", "image/gif"))
+        return outputs[0].rendered_at, files
+
+    def read(self, session_id: str, key: str) -> bytes:
+        if key.startswith("output:"):
+            return self._finished.read(session_id, key.removeprefix("output:"))
+        if key.startswith("capture:"):
+            capture = self._sessions.capture(key.removeprefix("capture:"))
+            if (
+                capture is None
+                or capture.session_id != session_id
+                or capture.status is not CaptureStatus.OK
+                or not capture.storage_key
+            ):
+                raise DeliveryNotFoundError()
+            return self._storage.get(StorageKey(capture.storage_key))
+        if key == "animation":
+            captures = self._capture_ids(self._rendered(session_id))
+            if not captures:
+                raise DeliveryNotFoundError()
+            return photo_animation(
+                self.read(session_id, f"capture:{capture}") for capture in captures
+            )
+        raise DeliveryNotFoundError()
+
+
 class _LinkAddress:
     """Adapter: the address guests' phones reach the delivery listener on.
 
@@ -678,12 +746,29 @@ def _lan_ipv4() -> str:
 class _SessionLinks:
     """Adapter: the delivery module's link, in the shape the sessions module shows."""
 
-    def __init__(self, delivery: DeliveryService) -> None:
+    def __init__(
+        self,
+        delivery: DeliveryService,
+        drive: DriveDelivery,
+        downloads: _VisitDownloads,
+        qr: SegnoQrEncoder,
+    ) -> None:
         self._delivery = delivery
+        self._drive = drive
+        self._downloads = downloads
+        self._qr = qr
 
-    def ensure(self, session_id: str) -> DeliveryLink:
+    def ensure(self, session_id: str, *, is_test: bool = False) -> DeliveryLink:
         try:
+            if not is_test and self._drive.config.is_file():
+                url, published_now = self._drive.export(session_id)
+                return DeliveryLink(
+                    url=url, expires_at=None, qr_svg=self._qr.svg(url), new=published_now
+                )
             issued = self._delivery.ensure(session_id)
+        except (DriveError, DeliveryNotFoundError, OSError) as exc:
+            logging.getLogger(__name__).warning("Drive delivery failed: %s", exc)
+            raise DeliveryTemporarilyUnavailableError() from exc
         except DeliveryUnavailableError as exc:
             raise TransitionRefusedError("the finished photos are not ready yet") from exc
         return DeliveryLink(
@@ -693,6 +778,12 @@ class _SessionLinks:
             new=issued.new,
             renewed=issued.renewed,
         )
+
+    def animation(self, session_id: str) -> bytes:
+        try:
+            return self._downloads.read(session_id, "animation")
+        except (DeliveryNotFoundError, OSError, ValueError) as exc:
+            raise OutputNotFoundError() from exc
 
     def revoke(self, session_id: str) -> int:
         return self._delivery.revoke(session_id)
@@ -1048,6 +1139,8 @@ class Container:
             _ProfileNames(self.profile_service),
         )
         self.registry.register(ActivityService, self.activity_service)
+        visit_downloads = _VisitDownloads(self.session_repository, self.storage)
+        qr = SegnoQrEncoder()
         self.delivery_service = DeliveryService(
             self.delivery_tokens,
             _DeliveredOutputs(self.session_repository, self.storage),
@@ -1079,11 +1172,22 @@ class Container:
                 self.render_service, self.template_service, self.decoration_service
             ),
             frames=_SessionFrames(self.frame_service),
-            links=_SessionLinks(self.delivery_service),
+            links=_SessionLinks(
+                self.delivery_service,
+                DriveDelivery(
+                    settings.config_dir / DRIVE_CONFIG_NAME,
+                    settings.data_dir / "drive-deliveries",
+                    visit_downloads,
+                    visit_downloads.event_of,
+                ),
+                visit_downloads,
+                qr,
+            ),
             decorations=_DecorationRules(self.decoration_service),
             activity=_SessionActivity(self.activity_service),
         )
         self.registry.register(BoothSessionService, self.session_service)
+        self.registry.register(DriveSetup, LocalDriveSetup(settings.config_dir))
         self.retention_service = RetentionService(
             self.retention_repository,
             _VisitRetention(self.session_service),

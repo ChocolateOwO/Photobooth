@@ -38,6 +38,7 @@ export type RetentionReport = Schemas['RetentionReportResponse']
 export type RetentionRun = Schemas['RetentionRunResponse']
 export type EventRemoval = Schemas['EventRemovalResponse']
 export type SystemDetails = Schemas['SystemDetailsResponse']
+export type DriveStatus = Schemas['DriveStatusResponse']
 export type ScreenDetails = Schemas['ScreenResponse']
 export type PcCamera = Schemas['PcCameraResponse']
 export type TvCode = Schemas['TvCodeResponse']
@@ -446,6 +447,17 @@ export function createAdminApiClient(
       }),
     retentionRuns: () => send<RetentionRun[]>('GET', '/api/admin/retention/runs'),
     systemDetails: () => send<SystemDetails>('GET', '/api/admin/system'),
+    /** Google Drive: the connection, and the folder each event saves to. */
+    driveStatus: () => send<DriveStatus>('GET', '/api/admin/drive'),
+    connectDrive: (clientJson: string, folderUrl: string) =>
+      send<DriveStatus>('POST', '/api/admin/drive/connect', {
+        json: { client_json: clientJson, folder_url: folderUrl },
+      }),
+    disconnectDrive: () => send<DriveStatus>('POST', '/api/admin/drive/disconnect'),
+    setDriveEventFolder: (eventId: string, folderUrl: string) =>
+      send<DriveStatus>('PUT', `/api/admin/drive/events/${encodeURIComponent(eventId)}`, {
+        json: { folder_url: folderUrl },
+      }),
     /** The TV screen: its address and the PC camera the TV booth photographs with. */
     screen: () => send<ScreenDetails>('GET', '/api/admin/screen'),
     pcCameras: () => send<PcCamera[]>('GET', '/api/admin/screen/cameras'),

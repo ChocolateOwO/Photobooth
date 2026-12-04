@@ -8,6 +8,7 @@ import {
 
 import type {
   AssetKind,
+  DriveStatus,
   EventProfile,
   HistoryQuery,
   NewProfileSettings,
@@ -372,5 +373,29 @@ export function useSystemDetails() {
     queryKey: [...ADMIN_QUERY_ROOT, 'system'],
     queryFn: () => api.systemDetails(),
     ...noRetry,
+  })
+}
+
+const DRIVE_KEY = [...ADMIN_QUERY_ROOT, 'drive']
+
+/** Asked again while a Google sign-in is waiting, so the panel changes by itself. */
+export function useDriveStatus() {
+  const api = useAdminApi()
+  return useQuery({
+    queryKey: DRIVE_KEY,
+    queryFn: () => api.driveStatus(),
+    refetchInterval: (query) => (query.state.data?.state === 'waiting' ? 2000 : false),
+    ...noRetry,
+  })
+}
+
+export function useDriveChange<T>(
+  change: (api: ReturnType<typeof useAdminApi>, input: T) => Promise<DriveStatus>,
+) {
+  const api = useAdminApi()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: T) => change(api, input),
+    onSuccess: (status) => queryClient.setQueryData(DRIVE_KEY, status),
   })
 }

@@ -86,3 +86,30 @@
   color: var(--pb-color-error);
   font-size: 16px;
 }
+
+.form,
+.form label,
+.eventFolder {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.form {
+  gap: 16px;
+}
+
+.form input,
+.form textarea,
+.eventFolder input {
+  font: inherit;
+  padding: 8px;
+  max-width: 100%;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

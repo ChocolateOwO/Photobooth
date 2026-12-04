@@ -183,6 +183,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/drive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Drive Status */
+        get: operations["drive_status_api_admin_drive_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/drive/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Drive Connect */
+        post: operations["drive_connect_api_admin_drive_connect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/drive/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Drive Disconnect */
+        post: operations["drive_disconnect_api_admin_drive_disconnect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/drive/events/{event_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Drive Event Folder */
+        put: operations["drive_event_folder_api_admin_drive_events__event_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/frames": {
         parameters: {
             query?: never;
@@ -1524,6 +1592,46 @@ export interface components {
          * @enum {string}
          */
         DeliveryMode: "local_link";
+        /** DriveConnectBody */
+        DriveConnectBody: {
+            /**
+             * Client Json
+             * @default
+             */
+            client_json: string;
+            /**
+             * Folder Url
+             * @default
+             */
+            folder_url: string;
+        };
+        /** DriveEventFolderBody */
+        DriveEventFolderBody: {
+            /**
+             * Folder Url
+             * @default
+             */
+            folder_url: string;
+        };
+        /** DriveStatusResponse */
+        DriveStatusResponse: {
+            /** Client Saved */
+            client_saved: boolean;
+            /** Connected */
+            connected: boolean;
+            /** Error */
+            error: string | null;
+            /** Event Folders */
+            event_folders: {
+                [key: string]: string;
+            };
+            /** Folder Url */
+            folder_url: string | null;
+            /** Login Url */
+            login_url: string | null;
+            /** State */
+            state: string;
+        };
         /** DuplicateBody */
         DuplicateBody: {
             /** Name */
@@ -3100,6 +3208,114 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BoothSessionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drive_status_api_admin_drive_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveStatusResponse"];
+                };
+            };
+        };
+    };
+    drive_connect_api_admin_drive_connect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriveConnectBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveStatusResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drive_disconnect_api_admin_drive_disconnect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveStatusResponse"];
+                };
+            };
+        };
+    };
+    drive_event_folder_api_admin_drive_events__event_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriveEventFolderBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveStatusResponse"];
                 };
             };
             /** @description Validation Error */

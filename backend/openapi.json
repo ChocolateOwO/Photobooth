@@ -566,6 +566,103 @@
         "title": "DeliveryMode",
         "type": "string"
       },
+      "DriveConnectBody": {
+        "properties": {
+          "client_json": {
+            "default": "",
+            "maxLength": 20000,
+            "title": "Client Json",
+            "type": "string"
+          },
+          "folder_url": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Folder Url",
+            "type": "string"
+          }
+        },
+        "title": "DriveConnectBody",
+        "type": "object"
+      },
+      "DriveEventFolderBody": {
+        "properties": {
+          "folder_url": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Folder Url",
+            "type": "string"
+          }
+        },
+        "title": "DriveEventFolderBody",
+        "type": "object"
+      },
+      "DriveStatusResponse": {
+        "properties": {
+          "client_saved": {
+            "title": "Client Saved",
+            "type": "boolean"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "event_folders": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Event Folders",
+            "type": "object"
+          },
+          "folder_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder Url"
+          },
+          "login_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Login Url"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "connected",
+          "client_saved",
+          "login_url",
+          "folder_url",
+          "error",
+          "event_folders"
+        ],
+        "title": "DriveStatusResponse",
+        "type": "object"
+      },
       "DuplicateBody": {
         "additionalProperties": false,
         "properties": {
@@ -4094,6 +4191,142 @@
         "summary": "Start Test",
         "tags": [
           "admin-booth-test"
+        ]
+      }
+    },
+    "/api/admin/drive": {
+      "get": {
+        "operationId": "drive_status_api_admin_drive_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriveStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Drive Status",
+        "tags": [
+          "admin-drive"
+        ]
+      }
+    },
+    "/api/admin/drive/connect": {
+      "post": {
+        "operationId": "drive_connect_api_admin_drive_connect_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DriveConnectBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriveStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Drive Connect",
+        "tags": [
+          "admin-drive"
+        ]
+      }
+    },
+    "/api/admin/drive/disconnect": {
+      "post": {
+        "operationId": "drive_disconnect_api_admin_drive_disconnect_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriveStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Drive Disconnect",
+        "tags": [
+          "admin-drive"
+        ]
+      }
+    },
+    "/api/admin/drive/events/{event_id}": {
+      "put": {
+        "operationId": "drive_event_folder_api_admin_drive_events__event_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DriveEventFolderBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriveStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Drive Event Folder",
+        "tags": [
+          "admin-drive"
         ]
       }
     },
