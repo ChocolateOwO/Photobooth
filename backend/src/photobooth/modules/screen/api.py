@@ -24,7 +24,6 @@ from photobooth.core.admin_gate import require_admin
 from photobooth.core.web import (
     DeviceCookieSettings,
     device_cookie_name,
-    is_device_paired,
     is_screen_request,
     provide,
     require_device,
@@ -90,8 +89,8 @@ def tv_page(request: Request, pairing: Pairing, cookie: CookieSettings) -> Respo
             raise HTTPException(
                 status.HTTP_403_FORBIDDEN, "open the booth from the local Guest page"
             )
-        if is_device_paired(request):
-            return RedirectResponse("/booth", status_code=303, headers=_NO_STORE)
+        # A browser can keep the HttpOnly cookie after clearing its UI storage.
+        # Renew both parts at Guest entry so the menu and photo controls work together.
         return _screen_redirect(request, cookie, *pairing.open_guest_screen())
     return HTMLResponse(_tv_page(), headers=_NO_STORE)
 

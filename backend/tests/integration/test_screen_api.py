@@ -117,8 +117,10 @@ def test_managed_tv_reuses_a_guest_only_session(container: Container) -> None:
         ping = tv.post("/api/booth/ping", headers={"Origin": TV, KEY_HEADER: key})
         assert ping.status_code == 200
         second = tv.get("/tv", follow_redirects=False)
-        assert second.status_code == 303 and second.headers["location"] == "/booth"
-        assert "set-cookie" not in second.headers
+        assert second.status_code == 303
+        fresh = second.headers["location"].removeprefix("/booth#pair-key=")
+        assert len(fresh) >= 43 and key != fresh
+        assert tv.post("/api/booth/ping", headers={"Origin": TV, KEY_HEADER: fresh}).is_success
         assert tv.get("/admin").status_code == 404
         name = container.settings.device_cookie_name
         staff.cookies.set(name, tv.cookies.get(name + "_tv") or "")
