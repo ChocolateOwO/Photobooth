@@ -84,6 +84,7 @@ export function createApiClient(
     path: string,
     fields: Record<string, string>,
     photo: Blob,
+    signal?: AbortSignal,
   ): Promise<CaptureResult> {
     const key = deviceKeys.get()
     if (!key) {
@@ -97,6 +98,7 @@ export function createApiClient(
       credentials: 'same-origin',
       headers: { Accept: 'application/json', [DEVICE_KEY_HEADER]: key, ...boothHeaders(deviceKeys) },
       body: form,
+      ...(signal ? { signal } : {}),
     })
     if (response.status === 401 || response.status === 403) {
       deviceKeys.clear()
@@ -132,6 +134,7 @@ export function createApiClient(
       sessionId: string,
       photo: Blob,
       shot: { index: number; attempt: number; idempotencyKey: string },
+      signal?: AbortSignal,
     ) =>
       postCapture(
         `/api/booth/sessions/${sessionId}/captures`,
@@ -141,6 +144,7 @@ export function createApiClient(
           attempt_no: String(shot.attempt),
         },
         photo,
+        signal,
       ),
     /** One photo of this visit, for the screen that took it (a same-origin <img> source). */
     captureImageUrl: (sessionId: string, captureId: string, version?: string) =>

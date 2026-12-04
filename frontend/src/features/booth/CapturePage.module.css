@@ -112,8 +112,9 @@
 .flash {
   position: absolute;
   inset: 0;
-  background-color: var(--ev-heading);
-  opacity: 0.85;
+  background-color: #fff;
+  opacity: 0.65;
+  pointer-events: none;
 }
 
 .working {

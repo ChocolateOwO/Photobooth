@@ -36,9 +36,30 @@ import { newKey } from '../../shared/random/newKey'
  * of the finished print rather than something baked into the original.
  */
 
-type Phase = 'starting' | 'ready' | 'counting' | 'flash' | 'sending' | 'between' | 'complete'
+type Phase = 'starting' | 'ready' | 'counting' | 'flash' | 'taking' | 'sending' | 'between' | 'complete'
 
 const FLASH_MS = 220
+const SHOT_DEADLINE_MS = 8000
+const SAVE_DEADLINE_MS = 12000
+
+async function beforeDeadline<T>(
+  work: (signal: AbortSignal) => Promise<T>,
+  ms: number,
+): Promise<T> {
+  const controller = new AbortController()
+  let timer: number | undefined
+  const deadline = new Promise<never>((_, reject) => {
+    timer = window.setTimeout(() => {
+      reject(new Error('The photo operation timed out.'))
+      controller.abort()
+    }, ms)
+  })
+  try {
+    return await Promise.race([work(controller.signal), deadline])
+  } finally {
+    window.clearTimeout(timer)
+  }
+}
 const BETWEEN_SHOTS_MS = 900
 /** How often the booth checks whether anybody is still there. */
 const IDLE_CHECK_MS = 1000
@@ -217,12 +238,13 @@ export function CapturePage({ camera: given }: CapturePageProps = {}) {
         return
       }
       setPhase('flash')
+      later(() => setPhase((phase) => phase === 'flash' ? 'taking' : phase), FLASH_MS)
       try {
         waiting = {
           shot: shot.shot_index,
           attempt: shot.attempt_no,
           key: newKey(),
-          photo: await view.photo(),
+          photo: await beforeDeadline(() => view.photo(), SHOT_DEADLINE_MS),
         }
       } catch (error) {
         const trouble = error instanceof CameraError ? error.problem : 'failed'
@@ -234,11 +256,15 @@ export function CapturePage({ camera: given }: CapturePageProps = {}) {
     }
     setPhase('sending')
     try {
-      const result = await api.sendCapture(session.id, waiting.photo, {
-        index: waiting.shot,
-        attempt: waiting.attempt,
-        idempotencyKey: waiting.key,
-      })
+      const photo = waiting
+      const result = await beforeDeadline(
+        (signal) => api.sendCapture(session.id, photo.photo, {
+          index: photo.shot,
+          attempt: photo.attempt,
+          idempotencyKey: photo.key,
+        }, signal),
+        SAVE_DEADLINE_MS,
+      )
       pending.current = null
       seenSomebody() // a photo was taken: somebody is still at the booth
       setSession(result.session)
@@ -281,7 +307,6 @@ export function CapturePage({ camera: given }: CapturePageProps = {}) {
     }
     later(() => {
       void sendPhoto()
-      later(() => undefined, FLASH_MS)
     }, seconds * 1000)
   }, [clearTimers, later, live, next, problem, sendPhoto, session])
 
@@ -478,9 +503,9 @@ export function CapturePage({ camera: given }: CapturePageProps = {}) {
             {phase === 'flash' && (
               <div className={styles.flash} data-testid="flash" aria-hidden="true" />
             )}
-            {phase === 'sending' && (
+            {(phase === 'taking' || phase === 'sending') && (
               <p className={styles.working} role="status">
-                Keeping that one…
+                {phase === 'taking' ? 'Taking the photo…' : 'Saving the photo…'}
               </p>
             )}
             {problem && (
