@@ -134,6 +134,27 @@ describe('server reachable', () => {
     expect(result.current).toBe(true)
   })
 
+  it('keeps live camera traffic usable when health checks time out', async () => {
+    let lastFrame = Date.now()
+    const signals: AbortSignal[] = []
+    const check = (signal: AbortSignal) => {
+      signals.push(signal)
+      return new Promise<void>(() => undefined)
+    }
+    const { result } = renderHook(() => useServerReachable(check, () => lastFrame))
+    for (let index = 0; index < 3; index += 1) {
+      await act(async () => { vi.advanceTimersByTime(index === 0 ? 5_000 : 1_000) })
+      await act(async () => {
+        vi.advanceTimersByTime(CHECK_DEADLINE_MS - 10)
+        lastFrame = Date.now()
+        vi.advanceTimersByTime(10)
+      })
+      expect(result.current).toBe(true)
+    }
+    expect(signals).toHaveLength(3)
+    expect(signals.every((signal) => signal.aborted)).toBe(true)
+  })
+
   it('a server that takes the request but never answers is lost too, and checks never pile up', async () => {
     let calls = 0
     let hanging = true

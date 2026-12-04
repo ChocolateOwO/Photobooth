@@ -29,7 +29,7 @@ export function BoothShell({ children }: { children: ReactNode }) {
   useKioskMode(!booth.isTest)
   // Any check that is not a healthy answer in time is a miss: no answer at all, a proxy in front
   // of a stopped server (it answers 502), or a server whose database does not answer (503).
-  const online = useServerReachable(api.health)
+  const online = useServerReachable(api.health, api.lastContact)
 
   // While the cover is up, the screen under it stays mounted (the visit, the camera, a photo
   // waiting to be sent) but takes no input at all, not even a key on a focused button; focus

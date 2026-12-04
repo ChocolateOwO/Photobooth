@@ -394,6 +394,9 @@ export function rememberCamera(deviceId: string | null): void {
  * drawn `TestCamera` above is never chosen here — automated tests hand it to a screen directly —
  * so a booth can never quietly photograph generated pictures.
  */
-export function chooseCamera(hostname: string = window.location.hostname): CameraSource {
-  return THIS_MACHINE.has(hostname) ? new HubAwareBrowserCamera() : new PcCamera()
+export function chooseCamera(
+  hostname = window.location.hostname,
+  fetcher?: FrameFetcher,
+): CameraSource {
+  return THIS_MACHINE.has(hostname) ? new HubAwareBrowserCamera(fetcher) : new PcCamera(fetcher)
 }

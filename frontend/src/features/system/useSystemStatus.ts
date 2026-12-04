@@ -4,7 +4,7 @@ import { useApiClient } from '../../shared/api/ApiClientContext'
 
 export function useHealth() {
   const api = useApiClient()
-  return useQuery({ queryKey: ['system', 'health'], queryFn: api.health, retry: false })
+  return useQuery({ queryKey: ['system', 'health'], queryFn: ({ signal }) => api.health(signal), retry: false })
 }
 
 export function useKioskStatus() {

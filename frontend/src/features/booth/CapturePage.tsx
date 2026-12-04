@@ -104,7 +104,7 @@ export function CapturePage({ camera: given }: CapturePageProps = {}) {
   // The photo waiting for its answer. A retry sends these very bytes again under the same key,
   // so a lost answer never turns into a second (different) photo (P67-002).
   const pending = useRef<PendingPhoto | null>(null)
-  const camera = useMemo(() => given ?? chooseCamera(), [given])
+  const camera = useMemo(() => given ?? chooseCamera(undefined, api.cameraFrame), [api, given])
 
   const clearTimers = useCallback(() => {
     for (const timer of timers.current) window.clearTimeout(timer)

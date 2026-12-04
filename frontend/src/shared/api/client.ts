@@ -39,10 +39,18 @@ export function createApiClient(
   fetcher: Fetcher = (input, init) => fetch(input, init),
   deviceKeys: DeviceKeyStore = noDeviceKey,
 ) {
-  async function getJson<T>(path: string): Promise<T> {
-    const response = await fetcher(path, {
+  let lastContact = Number.NEGATIVE_INFINITY
+  async function request(path: string, init?: RequestInit): Promise<Response> {
+    const response = await fetcher(path, init)
+    if (response.ok) lastContact = Date.now()
+    return response
+  }
+
+  async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+    const response = await request(path, {
       headers: { Accept: 'application/json', ...boothHeaders(deviceKeys) },
       credentials: 'same-origin',
+      ...(signal ? { signal, cache: 'no-store' } as const : {}),
     })
     if (!response.ok) {
       throw new ApiError(response.status, `GET ${path} failed with ${response.status}`)
@@ -59,7 +67,7 @@ export function createApiClient(
     if (!key) {
       throw new ApiError(401, 'kiosk is not paired in this browser')
     }
-    const response = await fetcher(path, {
+    const response = await request(path, {
       method: 'POST',
       credentials: 'same-origin',
       headers: {
@@ -93,7 +101,7 @@ export function createApiClient(
     const form = new FormData()
     for (const [name, value] of Object.entries(fields)) form.append(name, value)
     form.append('file', photo, 'photo.jpg')
-    const response = await fetcher(path, {
+    const response = await request(path, {
       method: 'POST',
       credentials: 'same-origin',
       headers: { Accept: 'application/json', [DEVICE_KEY_HEADER]: key, ...boothHeaders(deviceKeys) },
@@ -110,7 +118,9 @@ export function createApiClient(
   }
 
   return {
-    health: () => getJson<HealthResponse>('/api/health'),
+    health: (signal?: AbortSignal) => getJson<HealthResponse>('/api/health', signal),
+    lastContact: () => lastContact,
+    cameraFrame: (path: string) => request(path, { credentials: 'same-origin', cache: 'no-store' }),
     version: () => getJson<VersionResponse>('/api/version'),
     kioskStatus: () => getJson<KioskStatusResponse>('/api/kiosk/status'),
     hasDeviceKey: () => deviceKeys.get() !== null,
