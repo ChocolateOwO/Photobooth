@@ -63,7 +63,7 @@ def _tv_page(message: str = "") -> str:
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Connect this TV</title>
+<title>Connect this device</title>
 <style>
 body{{margin:0;min-height:100vh;display:grid;place-items:center;background:#111;color:#f4f4f4;
 font:24px/1.4 system-ui,sans-serif}}
@@ -74,8 +74,8 @@ button{{font-size:32px;padding:16px 48px;border:0;border-radius:12px;background:
 .note{{color:#ffb4a8}}
 </style></head><body>
 <form method="get" action="/tv/pair">
-<h1>Connect this TV to the photobooth</h1>
-<p>In Admin on the booth PC, open Test booth and press "Show TV code".</p>
+<h1>Connect this device to the photobooth</h1>
+<p>In Admin on the booth PC, open Test booth → Guest devices and press "Show pairing code".</p>
 {note}
 <input name="code" inputmode="numeric" pattern="[0-9]{{6}}" maxlength="6" autocomplete="off"
  autofocus required aria-label="Six-digit code">

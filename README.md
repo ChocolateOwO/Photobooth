@@ -89,7 +89,7 @@ C:\Photobooth\Main\app\backend\.venv\Scripts\python.exe -m photobooth admin-set-
 - Admin → System shows the address the phones use. The link in each QR code works for the
   number of days the event's retention policy allows (7 by default).
 
-### TV screen (booth on a TV, photos from the PC camera)
+### Guest devices
 
 Guests can use the booth on a TV (or any big screen with a browser) on the same Wi-Fi. The TV
 shows the booth and takes the touches; the booth PC's camera takes the photos. Admin is never
@@ -104,10 +104,10 @@ reachable from the TV.
 
    Without this line the TV screen is off, and Admin says so. When Windows asks, allow Python on
    **Private** networks (same rule as the phones above).
-2. Choose the camera: Admin → **Test booth** → **TV screen** → **Camera for the TV booth**. The
+2. Choose the camera: Admin → **Test booth** → **Guest devices** → **Booth PC camera**. The
    list shows this PC's camera names from Windows; the still below shows what the chosen camera
    sees (**Refresh** for a new one). The camera sends full HD pictures.
-3. Connect the TV: in the same panel, click **Show TV code**. A six-digit code appears; it works
+3. Connect the TV: in the same panel, click **Show pairing code**. A six-digit code appears; it works
    once, for 2 minutes, with 5 tries.
 4. On the TV's browser, open the address the panel shows (`http://<this PC's address>:8125/tv`),
    type the code, and press **Connect**. The TV opens the booth and stays paired.
@@ -125,14 +125,14 @@ open it. To avoid the fight, let the booth take pictures from the Hub's shared c
 
    Only `http://` on this PC (`127.0.0.1`, `::1` or `localhost`) with a port is accepted; anything
    else is ignored. Without the line nothing changes.
-2. In Admin → **Test booth** → **TV screen**, the camera list now also shows **Hub: <name>**
+2. In Admin → **Test booth** → **Guest devices**, the camera list now also shows **Hub: <name>**
    entries. Choose one. The booth (on this PC and on a TV) then takes its pictures through the
    booth server from the Hub's stream; the browser does not open the webcam. Choose one of this
    PC's own cameras to go back.
 
 The Hub must be running; if it is off or busy the booth says the camera is unavailable.
 
-The code expired or the TV forgot the pairing (browser data cleared)? Click **Show a new TV code**
+The code expired or the TV forgot the pairing (browser data cleared)? Click **Show a new pairing code**
 and do step 4 again. Nothing appears on the TV? Check that the TV and the PC are on the same Wi-Fi
 and that the network does not isolate clients.
 

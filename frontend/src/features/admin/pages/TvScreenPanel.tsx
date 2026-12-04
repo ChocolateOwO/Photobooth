@@ -28,7 +28,7 @@ export function TvScreenPanel() {
         setScreen(details)
         setCameras(found)
       } catch {
-        if (alive) setProblem('The TV screen settings could not be loaded. Reload the page.')
+        if (alive) setProblem('The guest device settings could not be loaded. Reload the page.')
       }
     })()
     return () => {
@@ -68,7 +68,7 @@ export function TvScreenPanel() {
       setCode(await admin.tvCode())
       setProblem(null)
     } catch {
-      setProblem('A TV code could not be made. Try again.')
+      setProblem('A pairing code could not be made. Try again.')
     }
   }
 
@@ -79,11 +79,10 @@ export function TvScreenPanel() {
   return (
     <section className={styles.tv} aria-labelledby="tv-screen-heading">
       <h2 id="tv-screen-heading" className={styles.subheading}>
-        TV screen
+        Guest devices
       </h2>
       <p className={styles.intro}>
-        Guests can use the booth on a TV on the same Wi-Fi. The TV shows the booth and takes the
-        touches; this PC&apos;s camera takes the photos.
+        Guests can use a phone, tablet, computer or TV on the same network. This PC&apos;s camera takes the photos.
       </p>
 
       {loading && <p className={styles.hint}>Loading…</p>}
@@ -95,7 +94,7 @@ export function TvScreenPanel() {
 
       {screen && !screen.tv_url && (
         <p className={styles.hint}>
-          The TV screen is switched off for this booth. Add PHOTOBOOTH_SCREEN_PORT to its settings
+          Guest device access is switched off for this booth. Add PHOTOBOOTH_SCREEN_PORT to its settings
           file and start the booth again.
         </p>
       )}
@@ -103,7 +102,7 @@ export function TvScreenPanel() {
       {screen && (
         <>
           <label className={styles.field}>
-            <span className={styles.label}>Camera for the TV booth</span>
+            <span className={styles.label}>Booth PC camera</span>
             <select
               className={styles.select}
               value={chosen === null ? '' : String(chosen)}
@@ -143,9 +142,9 @@ export function TvScreenPanel() {
 
           {screen.tv_url && (
             <div className={styles.field}>
-              <span className={styles.label}>Connect a TV</span>
+              <span className={styles.label}>Connect a guest device</span>
               <p className={styles.hint}>
-                On the TV, open <strong className={styles.address}>{screen.tv_url}</strong> and
+                On the guest device, open <strong className={styles.address}>{screen.tv_url}</strong> and
                 type the code.
               </p>
               {code ? (
@@ -155,7 +154,7 @@ export function TvScreenPanel() {
                 </p>
               ) : null}
               <button type="button" className={styles.start} onClick={() => void showCode()}>
-                {code ? 'Show a new TV code' : 'Show TV code'}
+                {code ? 'Show a new pairing code' : 'Show pairing code'}
               </button>
             </div>
           )}

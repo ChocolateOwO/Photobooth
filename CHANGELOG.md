@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-05 · Codex
+
+- Use device-neutral camera and pairing labels for phones, tablets, computers and TVs.
+
 ## 2026-12-04 · Codex
 
 - Guest screens on MICE open directly over the LAN and keep their session when returning.
