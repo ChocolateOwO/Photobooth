@@ -101,6 +101,30 @@ def test_a_host_name_is_refused_only_ip_addresses_count(container: Container) ->
         assert client.get("/api/health").status_code == 400
 
 
+
+def test_managed_tv_reuses_a_guest_only_session(container: Container) -> None:
+    kiosk = create_kiosk_app(container.registry, KioskAppOptions())
+    screen = ScreenGateMiddleware(kiosk, container.settings.kiosk_port, guest_access=True)
+    with (
+        TestClient(screen, base_url=TV) as tv,
+        TestClient(kiosk, base_url="http://127.0.0.1") as staff,
+    ):
+        assert tv.get("/tv", headers={"Sec-Fetch-Site": "cross-site"}).status_code == 403
+        first = tv.get("/tv", follow_redirects=False)
+        assert first.status_code == 303
+        key = first.headers["location"].removeprefix("/booth#pair-key=")
+        assert len(key) >= 43
+        ping = tv.post("/api/booth/ping", headers={"Origin": TV, KEY_HEADER: key})
+        assert ping.status_code == 200
+        second = tv.get("/tv", follow_redirects=False)
+        assert second.status_code == 303 and second.headers["location"] == "/booth"
+        assert "set-cookie" not in second.headers
+        assert tv.get("/admin").status_code == 404
+        name = container.settings.device_cookie_name
+        staff.cookies.set(name, tv.cookies.get(name + "_tv") or "")
+        assert staff.get("/api/kiosk/status").json() == {"paired": False}
+
+
 def test_the_tv_pairs_with_the_short_code_and_can_then_act(
     tv_client: TestClient, container: Container
 ) -> None:
@@ -163,7 +187,7 @@ def test_the_paired_tv_gets_pictures_of_the_chosen_camera(
     assert chosen.json()["camera_index"] == 1
     assert tv_client.get("/api/booth/camera/frame.jpg").content.endswith(b"-1")
     assert tv_client.get("/api/booth/camera/frame.jpg?preview=true").status_code == 200
-    assert cameras.asked[-1] == (1, 1280)
+    assert cameras.asked[-1] == (1, 960)
 
 
 def test_a_missing_camera_answers_503(

@@ -16,12 +16,19 @@ from __future__ import annotations
 from html import escape
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 from photobooth.core.admin_gate import require_admin
-from photobooth.core.web import DeviceCookieSettings, provide, require_device
+from photobooth.core.web import (
+    DeviceCookieSettings,
+    device_cookie_name,
+    is_device_paired,
+    is_screen_request,
+    provide,
+    require_device,
+)
 from photobooth.modules.screen.domain import CameraUnavailableError, TvAddress
 from photobooth.modules.screen.service import PcCameraService, TvPairingService
 
@@ -44,7 +51,7 @@ admin_router = APIRouter(
 
 _NO_STORE = {"Cache-Control": "no-store"}
 # Sharp enough for a 4K TV's live picture, small enough for Wi-Fi at about ten pictures a second.
-PREVIEW_WIDTH = 1280
+PREVIEW_WIDTH = 960
 
 
 def _jpeg(data: bytes) -> Response:
@@ -76,30 +83,46 @@ button{{font-size:32px;padding:16px 48px;border:0;border-radius:12px;background:
 </form></body></html>"""
 
 
-@tv_router.get("/tv", include_in_schema=False, response_class=HTMLResponse)
-def tv_page() -> HTMLResponse:
+@tv_router.get("/tv", include_in_schema=False, response_model=None)
+def tv_page(request: Request, pairing: Pairing, cookie: CookieSettings) -> Response:
+    if getattr(request.state, "guest_access", False):
+        if request.headers.get("sec-fetch-site") == "cross-site":
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN, "open the booth from the local Guest page"
+            )
+        if is_device_paired(request):
+            return RedirectResponse("/booth", status_code=303, headers=_NO_STORE)
+        return _screen_redirect(request, cookie, *pairing.open_guest_screen())
     return HTMLResponse(_tv_page(), headers=_NO_STORE)
 
 
 @tv_router.get("/tv/pair", include_in_schema=False, response_model=None)
 def tv_pair(
+    request: Request,
     pairing: Pairing,
     cookie: CookieSettings,
     code: Annotated[str | None, Query(max_length=16)] = None,
 ) -> Response:
-    issued = pairing.consume(code)
+    issued = pairing.consume(code, screen=is_screen_request(request))
     if issued is None:
         return HTMLResponse(
             _tv_page("That code did not work. Show a new code in Admin and try again."),
             status_code=status.HTTP_403_FORBIDDEN,
             headers=_NO_STORE,
         )
-    credential, key = issued
+    return _screen_redirect(request, cookie, *issued)
+
+
+def _screen_redirect(
+    request: Request, cookie: DeviceCookieSettings, credential: str, key: str,
+) -> RedirectResponse:
     # As /kiosk/pair: the key travels only in the fragment, which browsers never send to servers.
     response = RedirectResponse(url=f"/booth#pair-key={key}", status_code=status.HTTP_303_SEE_OTHER)
     response.headers["Cache-Control"] = "no-store"
     response.headers["Referrer-Policy"] = "no-referrer"
-    response.set_cookie(cookie.cookie_name, credential, httponly=True, samesite="strict", path="/")
+    response.set_cookie(
+        device_cookie_name(request, cookie), credential, httponly=True, samesite="strict", path="/"
+    )
     return response
 
 

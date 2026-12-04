@@ -106,32 +106,37 @@ class DeviceCredentialRegistry:
 
     def __init__(self) -> None:
         self._keys_by_token: dict[bytes, bytes] = {}
+        self._screen_keys: dict[bytes, bytes] = {}
         self._lock = threading.Lock()
 
-    def issue(self) -> tuple[str, str]:
+    def issue(self, *, screen: bool = False) -> tuple[str, str]:
         """Return (cookie_token, device_key) for a newly paired device."""
         token = secrets.token_urlsafe(32)
         key = secrets.token_urlsafe(32)
         with self._lock:
-            self._keys_by_token[_digest(token)] = _digest(key)
+            keys = self._screen_keys if screen else self._keys_by_token
+            keys[_digest(token)] = _digest(key)
+            if screen and len(keys) > 512:
+                keys.pop(next(iter(keys)))
         return token, key
 
-    def _key_digest(self, token: str | None) -> bytes | None:
+    def _key_digest(self, token: str | None, screen: bool) -> bytes | None:
         if not token:
             return None
         candidate = _digest(token)
         with self._lock:
-            for known, key_digest in self._keys_by_token.items():
+            keys = self._screen_keys if screen else self._keys_by_token
+            for known, key_digest in keys.items():
                 if hmac.compare_digest(candidate, known):
                     return key_digest
         return None
 
-    def verify(self, token: str | None) -> bool:
-        return self._key_digest(token) is not None
+    def verify(self, token: str | None, *, screen: bool = False) -> bool:
+        return self._key_digest(token, screen) is not None
 
-    def verify_key(self, token: str | None, key: str | None) -> bool:
+    def verify_key(self, token: str | None, key: str | None, *, screen: bool = False) -> bool:
         """True only for the key issued together with this cookie token."""
-        key_digest = self._key_digest(token)
+        key_digest = self._key_digest(token, screen)
         if key_digest is None or not key:
             return False
         return hmac.compare_digest(_digest(key), key_digest)

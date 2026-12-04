@@ -282,8 +282,6 @@ export class PcCamera implements CameraSource {
     canvas.width = CAPTURE_WIDTH
     canvas.height = CAPTURE_HEIGHT
     const photoCanvas = document.createElement('canvas')
-    photoCanvas.width = CAPTURE_WIDTH
-    photoCanvas.height = CAPTURE_HEIGHT
     const show = (picture: ImageBitmap) => {
       drawCover(picture, picture.width, picture.height, canvas)
       picture.close()
@@ -317,6 +315,9 @@ export class PcCamera implements CameraSource {
       photo: async () => {
         if (!live()) throw new CameraError('lost', cameraMessage('lost'))
         const picture = await this.still(false)
+        const scale = Math.min(picture.width / CAPTURE_WIDTH, picture.height / CAPTURE_HEIGHT)
+        photoCanvas.width = Math.max(1, Math.floor(CAPTURE_WIDTH * scale))
+        photoCanvas.height = Math.max(1, Math.floor(CAPTURE_HEIGHT * scale))
         drawCover(picture, picture.width, picture.height, photoCanvas)
         picture.close()
         return toJpeg(photoCanvas)

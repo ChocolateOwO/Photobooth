@@ -59,6 +59,14 @@ class DeviceCookieSettings:
         self.allowed_origins = allowed_origins
 
 
+def is_screen_request(request: Request) -> bool:
+    return bool(getattr(request.state, "screen_listener", False))
+
+
+def device_cookie_name(request: Request, settings: DeviceCookieSettings) -> str:
+    return settings.cookie_name + "_tv" if is_screen_request(request) else settings.cookie_name
+
+
 def require_device(request: Request) -> None:
     """Dependency for every booth/admin route.
 
@@ -71,15 +79,16 @@ def require_device(request: Request) -> None:
     registry = cast(ServiceRegistry, getattr(request.app.state, REGISTRY_STATE_KEY))
     settings = registry.get(DeviceCookieSettings)
     credentials = registry.get(DeviceCredentialRegistry)
-    device = request.cookies.get(settings.cookie_name)
-    if not credentials.verify(device):
+    screen = is_screen_request(request)
+    device = request.cookies.get(device_cookie_name(request, settings))
+    if not credentials.verify(device, screen=screen):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="device not paired")
     if request.method in SAFE_METHODS:
         return
     origin = request.headers.get("origin")
     if origin is None or origin not in settings.allowed_origins:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="origin not allowed")
-    if not credentials.verify_key(device, request.headers.get(DEVICE_KEY_HEADER)):
+    if not credentials.verify_key(device, request.headers.get(DEVICE_KEY_HEADER), screen=screen):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="device key invalid")
 
 
@@ -95,7 +104,7 @@ def device_identity(request: Request) -> str:
     digest is. A client without a booth id is named by its cookie, as before.
     """
     registry = cast(ServiceRegistry, getattr(request.app.state, REGISTRY_STATE_KEY))
-    cookie = request.cookies.get(registry.get(DeviceCookieSettings).cookie_name)
+    cookie = request.cookies.get(device_cookie_name(request, registry.get(DeviceCookieSettings)))
     if cookie is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="device not paired")
     by_cookie = hashlib.sha256(cookie.encode()).hexdigest()[:32]
@@ -143,5 +152,7 @@ def require_launcher(request: Request) -> None:
 def is_device_paired(request: Request) -> bool:
     """Whether the request carries a valid device cookie (reveals no secret)."""
     registry = cast(ServiceRegistry, getattr(request.app.state, REGISTRY_STATE_KEY))
-    cookie = registry.get(DeviceCookieSettings).cookie_name
-    return registry.get(DeviceCredentialRegistry).verify(request.cookies.get(cookie))
+    cookie = device_cookie_name(request, registry.get(DeviceCookieSettings))
+    return registry.get(DeviceCredentialRegistry).verify(
+        request.cookies.get(cookie), screen=is_screen_request(request)
+    )

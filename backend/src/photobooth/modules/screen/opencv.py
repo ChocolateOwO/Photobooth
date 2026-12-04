@@ -191,7 +191,9 @@ class OpenCvCameras:
 
     def default_hub_camera(self) -> int | None:
         cameras = self._hub_cameras()
-        usb = next((index for index, camera in cameras.items() if camera.dev.startswith("pc:")), None)
+        usb = next(
+            (index for index, camera in cameras.items() if camera.dev.startswith("pc:")), None
+        )
         return usb if usb is not None else next(iter(cameras), None)
 
     def available(self) -> list[PcCameraInfo]:
@@ -236,9 +238,11 @@ class OpenCvCameras:
         if image is None:
             raise CameraUnavailableError(f"camera {index} gives no picture")
         height, width = image.shape[:2]
-        if max_width is not None and width > max_width:
+        longest = max(width, height)
+        if max_width is not None and longest > max_width:
+            scale = max_width / longest
             image = cv2.resize(
-                image, (max_width, round(height * max_width / width)), interpolation=cv2.INTER_AREA
+                image, (round(width * scale), round(height * scale)), interpolation=cv2.INTER_AREA
             )
         ok, encoded = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY])
         if not ok:

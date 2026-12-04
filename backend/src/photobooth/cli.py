@@ -29,13 +29,13 @@ from photobooth.core.screen_gate import ScreenGateMiddleware
 from photobooth.core.sqlite_backup import SqliteBackupService
 from photobooth.core.web import ServiceRegistry
 from photobooth.main import KioskAppOptions, create_delivery_app, create_kiosk_app
-from photobooth.modules.screen.hub import parse_hub_url
 from photobooth.modules.auth.domain import (
     FACTORY_DEFAULT_PASSWORD,
     FACTORY_DEFAULT_USERNAME,
     PasswordPolicyError,
 )
 from photobooth.modules.retention.domain import Trigger
+from photobooth.modules.screen.hub import parse_hub_url
 from photobooth.modules.system.repository import SqlAppMetaRepository
 
 log = logging.getLogger("photobooth")
@@ -101,7 +101,9 @@ def cmd_serve(args: argparse.Namespace) -> int:
             tv_spec = screen_spec(settings)
             if tv_spec is not None:
                 # The same kiosk app, behind the gate that keeps Admin off the LAN.
-                tv_app = ScreenGateMiddleware(kiosk_app, settings.kiosk_port)
+                tv_app = ScreenGateMiddleware(
+                    kiosk_app, settings.kiosk_port, guest_access=bool(hub_base)
+                )
                 servers.append(build_server(tv_app, tv_spec))
                 log.info("TV screen listener on %s:%s", tv_spec.host, tv_spec.port)
             log.info(

@@ -95,7 +95,10 @@ class TvPairingService:
             )
         return code, int(TV_CODE_TTL_SECONDS)
 
-    def consume(self, code: str | None) -> tuple[str, str] | None:
+    def open_guest_screen(self) -> tuple[str, str]:
+        return self._credentials.issue(screen=True)
+
+    def consume(self, code: str | None, *, screen: bool = False) -> tuple[str, str] | None:
         """New (cookie_token, device_key) when `code` is the current code, else None."""
         typed = (code or "").strip()
         with self._lock:
@@ -112,4 +115,4 @@ class TvPairingService:
                 )
                 return None
             self._pending = None
-        return self._credentials.issue()
+        return self._credentials.issue(screen=screen)

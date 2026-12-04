@@ -2,6 +2,9 @@
 
 ## 2026-12-04 · Codex
 
+- Guest screens on MICE open directly over the LAN and keep their session when returning.
+- Camera previews resize locally while a shot uses the full Hub frame before the layout crop.
+
 - A bookmarked Admin page on a MICE installation can pair through the Hub automatically.
 
 - Removed the environment badge from all booth screens.

@@ -9,8 +9,9 @@ The TV's browser reaches the kiosk app through this gate on its own LAN port. Th
   proof) becomes the kiosk origin. Any other Origin is passed on unchanged, so the kiosk app's
   exact Origin allowlist still refuses it.
 
-Pairing, the device cookie and the device key are unchanged: the TV pairs with a short code an
-organizer shows in Admin (modules.screen).
+Screen credentials are valid only through this listener. A MICE installation
+opens the guest screen automatically. Standalone screens can pair with a short
+code from Admin.
 """
 
 from __future__ import annotations
@@ -60,8 +61,9 @@ async def _refuse(scope: Scope, send: Send, status: int, body: bytes) -> None:
 
 
 class ScreenGateMiddleware:
-    def __init__(self, app: ASGIApp, kiosk_port: int) -> None:
+    def __init__(self, app: ASGIApp, kiosk_port: int, *, guest_access: bool = False) -> None:
         self._app = app
+        self._guest_access = guest_access
         self._kiosk_host = f"127.0.0.1:{kiosk_port}".encode("latin-1")
         self._kiosk_origin = b"http://" + self._kiosk_host
 
@@ -86,4 +88,7 @@ class ScreenGateMiddleware:
                 rewritten.append((name, self._kiosk_origin))
             else:
                 rewritten.append((name, value))
-        await self._app(dict(scope, headers=rewritten), receive, send)
+        state = dict(
+            scope.get("state") or {}, screen_listener=True, guest_access=self._guest_access
+        )
+        await self._app(dict(scope, headers=rewritten, state=state), receive, send)
