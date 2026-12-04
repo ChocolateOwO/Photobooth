@@ -176,22 +176,23 @@ class OpenCvCameras:
                 self._readers[index] = reader
             return reader
 
-    def _hub_camera(self, index: int) -> HubCamera | None:
+    def _hub_cameras(self) -> dict[int, HubCamera]:
         if self._hub is None:
-            return None
+            return {}
         with self._lock:
-            known = self._hub_known.get(index)
-            recent = (
-                self._hub_asked_at is not None
-                and time.monotonic() - self._hub_asked_at < HUB_RETRY_SECONDS
-            )
-        if known is None and not recent:  # e.g. just after a restart, before anybody listed them
-            fresh = {camera.index: camera for camera in self._hub.list()}
-            with self._lock:
-                self._hub_known = fresh
-                self._hub_asked_at = time.monotonic()
-            known = fresh.get(index)
-        return known
+            if (self._hub_asked_at is not None
+                    and time.monotonic() - self._hub_asked_at < HUB_RETRY_SECONDS):
+                return self._hub_known
+        fresh = {camera.index: camera for camera in self._hub.list()}
+        with self._lock:
+            self._hub_known = fresh
+            self._hub_asked_at = time.monotonic()
+        return fresh
+
+    def default_hub_camera(self) -> int | None:
+        cameras = self._hub_cameras()
+        usb = next((index for index, camera in cameras.items() if camera.dev.startswith("pc:")), None)
+        return usb if usb is not None else next(iter(cameras), None)
 
     def available(self) -> list[PcCameraInfo]:
         now = time.monotonic()
@@ -224,7 +225,7 @@ class OpenCvCameras:
 
     def frame(self, index: int, max_width: int | None) -> bytes:
         if index >= HUB_CAMERA_INDEX_BASE:
-            shared = self._hub_camera(index)
+            shared = self._hub_cameras().get(index)
             if shared is None or self._hub is None:
                 raise CameraUnavailableError(f"no Hub camera {index}")
             image = self._reader(index, self._hub.stream_url(shared.dev)).latest()

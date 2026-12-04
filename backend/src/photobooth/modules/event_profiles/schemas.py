@@ -53,12 +53,19 @@ class EventThemeBody(BaseModel):
         description="Swatches extracted from the background image (source=extracted)",
     )
 
+    text_outline: Color | None = None
+    countdown_colour: Color | None = None
+    countdown_outline: Color | None = None
+
     def to_domain(self) -> EventTheme:
         return EventTheme(
             tokens=dict(self.tokens),
             source=self.source,
             preset=self.preset,
             palette=tuple(self.palette),
+            text_outline=self.text_outline,
+            countdown_colour=self.countdown_colour,
+            countdown_outline=self.countdown_outline,
         )
 
     @classmethod
@@ -68,6 +75,9 @@ class EventThemeBody(BaseModel):
             source=theme.source,
             preset=theme.preset,
             palette=list(theme.palette),
+            text_outline=theme.text_outline,
+            countdown_colour=theme.countdown_colour,
+            countdown_outline=theme.countdown_outline,
         )
 
 

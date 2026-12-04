@@ -108,6 +108,7 @@ class MainColoursBody(BaseModel):
     tokens: dict[TokenKey, Color] = Field(min_length=len(TOKEN_KEYS), max_length=len(TOKEN_KEYS))
     button: Color = Field(description="Button colour (the main action colour)")
     text: Color = Field(description="Text colour (headings and participant text)")
+    exact: bool = Field(default=False, description="Preserve explicitly chosen colours")
 
 
 class MainColoursResponse(BaseModel):

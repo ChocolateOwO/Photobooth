@@ -12,6 +12,11 @@
   font-family: inherit;
 }
 
+.heading, .body, .muted, .link, .dialogTitle {
+  -webkit-text-stroke: 1.5px var(--ev-text-outline, transparent);
+  paint-order: stroke fill;
+}
+
 .heading {
   margin: 0;
   color: var(--ev-heading);

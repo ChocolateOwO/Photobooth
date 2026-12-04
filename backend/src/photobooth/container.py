@@ -195,7 +195,7 @@ class _BoothEvent:
         return EventOffer(
             layouts=settings.enabled_layouts,
             allow_surprise_me=settings.allow_surprise_me,
-            theme_tokens=dict(settings.theme.tokens),
+            theme_tokens=settings.theme.participant_tokens(),
             start_button_text=settings.start_button_text,
             logo_asset_id=settings.logo_asset_id,
             background_asset_id=settings.background_asset_id,
@@ -1048,9 +1048,11 @@ class Container:
         self.pairing = PairingService(self.pairing_store, self.device_credentials, clock=clock)
         self.kiosk_pairing_service = KioskPairingService(self.pairing)
         self.tv_pairing = TvPairingService(self.device_credentials, clock=clock)
+        cameras = OpenCvCameras(_hub_cameras(settings.hub_url))
         self.pc_cameras = PcCameraService(
-            OpenCvCameras(_hub_cameras(settings.hub_url)),
+            cameras,
             JsonCameraChoiceStore(settings.config_dir / "pc-camera.json"),
+            cameras.default_hub_camera,
         )
         self.launcher = LauncherCredential(
             RuntimeSecretFile(settings.runtime_dir, LAUNCHER_TOKEN_FILENAME)

@@ -188,6 +188,9 @@ def _theme_json(theme: EventTheme) -> str:
             "source": theme.source.value,
             "preset": theme.preset,
             "palette": list(theme.palette),
+            "text_outline": theme.text_outline,
+            "countdown_colour": theme.countdown_colour,
+            "countdown_outline": theme.countdown_outline,
         },
         sort_keys=True,
     )
@@ -200,6 +203,9 @@ def _theme_of(raw: str) -> EventTheme:
         source=ThemeSource(data.get("source", ThemeSource.CUSTOM.value)),
         preset=data.get("preset"),
         palette=tuple(str(c) for c in data.get("palette", [])),
+        text_outline=data.get("text_outline"),
+        countdown_colour=data.get("countdown_colour"),
+        countdown_outline=data.get("countdown_outline"),
     )
 
 

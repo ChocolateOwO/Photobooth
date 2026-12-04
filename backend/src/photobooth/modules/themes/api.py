@@ -54,7 +54,9 @@ def theme_main_colours(body: MainColoursBody, service: Service) -> MainColoursRe
     """Regenerate the related colours (shades, links, borders, focus, labels) from the Button
     and Text colours. Nothing is saved until the profile is saved."""
     try:
-        tokens, button, text = service.main_colours(dict(body.tokens), body.button, body.text)
+        tokens, button, text = service.main_colours(
+            dict(body.tokens), body.button, body.text, exact=body.exact
+        )
     except ThemeSourceError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)

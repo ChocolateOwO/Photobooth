@@ -35,6 +35,8 @@
   width: clamp(96px, 28cqw, 320px);
   height: auto;
   color: var(--ev-heading);
+  -webkit-text-stroke: 1.5px var(--ev-text-outline, transparent);
+  paint-order: stroke fill;
 }
 
 /* Any allowed Start text (up to 40 characters, even one long word) stays whole on the screen:

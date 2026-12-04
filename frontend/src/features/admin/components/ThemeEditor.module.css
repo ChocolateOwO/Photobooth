@@ -411,3 +411,12 @@
   font-weight: 600;
   color: var(--pb-color-text);
 }
+
+.countdownSample {
+  min-width: 1.5em;
+  border-radius: 0.25em;
+  text-align: center;
+  font-size: 2rem;
+  font-weight: 800;
+  paint-order: stroke fill;
+}

@@ -47,14 +47,14 @@ class ThemeService:
         return theme_from_palette(self._extractor.extract(data))
 
     def main_colours(
-        self, tokens: dict[str, str], button: str, text: str
+        self, tokens: dict[str, str], button: str, text: str, *, exact: bool = False
     ) -> tuple[dict[str, str], str, str]:
         """Every token regenerated from the Button and Text colours (contrast kept)."""
         if set(tokens) != set(TOKEN_KEYS):
             raise ThemeSourceError("The theme must contain every colour.")
-        derived = with_main_colours({k: v.upper() for k, v in tokens.items()}, button, text)
+        derived = with_main_colours({k: v.upper() for k, v in tokens.items()}, button, text, exact=exact)
         problems = contrast_problems(derived)
-        if problems:
+        if problems and not exact:
             # Not expected (derivation repairs every pair); never return an unreadable theme.
             raise ThemeSourceError(f"These colours can not be made readable: {problems[0].message}")
         used_button, used_text = main_colours(derived)

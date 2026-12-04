@@ -100,7 +100,9 @@
 .countdown {
   position: absolute;
   margin: 0;
-  color: var(--ev-heading);
+  color: var(--ev-countdown-colour, var(--ev-heading));
+  -webkit-text-stroke: 0.035em var(--ev-countdown-outline, transparent);
+  paint-order: stroke fill;
   font-size: min(40cqh, 30cqw);
   font-weight: 800;
   text-shadow: 0 4px 24px var(--ev-overlay);

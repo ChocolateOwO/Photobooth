@@ -247,6 +247,7 @@ function ProfileEditorForm({
       setSettings((current) => ({
         ...current,
         theme: {
+          ...current.theme,
           tokens: extracted.tokens,
           source: 'extracted',
           preset: null,

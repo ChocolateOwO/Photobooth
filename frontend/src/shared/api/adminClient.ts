@@ -314,7 +314,7 @@ export function createAdminApiClient(
       }),
     /** Every colour regenerated from the Button and Text colours (contrast kept; nothing saved). */
     mainColours: (tokens: Record<string, string>, button: string, text: string) =>
-      send<MainColours>('POST', '/api/admin/themes/main-colours', { json: { tokens, button, text } }),
+      send<MainColours>('POST', '/api/admin/themes/main-colours', { json: { tokens, button, text, exact: true } }),
 
     listProfiles: (includeDeleted = false) =>
       send<EventProfile[]>('GET', `/api/admin/profiles${includeDeleted ? '?include_deleted=true' : ''}`),

@@ -280,7 +280,7 @@ class _Button:
     disabled_text: RGB
 
 
-def _button(color: RGB, page: RGB) -> _Button:
+def _button(color: RGB, page: RGB, *, exact: bool = False) -> _Button:
     """An accessible filled button of this hue, visible against the page (3:1 when possible)."""
 
     def cost(text: RGB) -> tuple[float, RGB]:
@@ -291,9 +291,12 @@ def _button(color: RGB, page: RGB) -> _Button:
         bias = -0.08 if text == LIGHT_TEXT and saturation(color) >= 0.2 else 0.0
         return moved + hidden + bias, candidate
 
-    scored = [(cost(text), text) for text in (LIGHT_TEXT, DARK_TEXT)]
-    (_score, bg), text = min(scored, key=lambda item: item[0][0])
-    bg = fit(bg, [(text, TEXT_AA)])
+    if exact:
+        bg, text = color, best_text(color)
+    else:
+        scored = [(cost(text), text) for text in (LIGHT_TEXT, DARK_TEXT)]
+        (_score, bg), text = min(scored, key=lambda item: item[0][0])
+        bg = fit(bg, [(text, TEXT_AA)])
     # Hover and pressed move away from the label colour, so their contrast only grows.
     direction = -1 if text == LIGHT_TEXT else 1
     h, lightness, s = hls(bg)
@@ -383,32 +386,34 @@ def main_colours(tokens: Mapping[str, str]) -> tuple[str, str]:
     return tokens["primary_bg"], tokens["heading"]
 
 
-def with_main_colours(tokens: Mapping[str, str], button: str, text: str) -> dict[str, str]:
+def with_main_colours(
+    tokens: Mapping[str, str], button: str, text: str, *, exact: bool = False
+) -> dict[str, str]:
     """Regenerate every colour that belongs to the Button and Text colours.
 
     Page colours (background, cards, backdrop, input fields) and the semantic danger/status
     colours stay as they are (cards, input fields and those texts move only when they could
     not otherwise be read); buttons with their hover/pressed/disabled shades, the secondary
     button, text shades, links, borders, placeholder and focus colours are derived from the two
-    main colours. Every result meets the WCAG AA contrast rules: a chosen colour is changed only
-    as much as that needs (same hue), and button labels are picked for readability.
+    main colours. Exact mode keeps the chosen text and button colours; the editor reports
+    low contrast. Suggested palettes still use contrast fitting.
     """
     background = to_rgb(tokens["background"])
     surface = to_rgb(tokens["surface"])
     input_bg = to_rgb(tokens["input_bg"])
     accent = to_rgb(button)
     pages = [(background, TEXT_AA), (surface, TEXT_AA), (input_bg, TEXT_AA)]
-    heading = fit(to_rgb(text), pages, [(background, HEADING_TARGET)])
-    if not _meets(heading, pages):
+    heading = to_rgb(text) if exact else fit(to_rgb(text), pages, [(background, HEADING_TARGET)])
+    if not exact and not _meets(heading, pages):
         # No one text colour reads on all three (e.g. a black page with grey cards): the text
         # follows the page, and cards and input fields move just enough (same hue) to carry it.
         heading = fit(to_rgb(text), [(background, TEXT_AA)], [(background, HEADING_TARGET)])
         surface = fit(surface, [(heading, TEXT_AA)])
         input_bg = fit(input_bg, [(heading, TEXT_AA)])
     readable = [(background, TEXT_AA), (surface, TEXT_AA)]
-    body = _or_heading(fit(mix(heading, background, 0.1), readable), heading, readable)
+    body = heading if exact else _or_heading(fit(mix(heading, background, 0.1), readable), heading, readable)
     muted = _or_heading(fit(mix(heading, background, 0.36), pages), heading, pages)
-    primary = _button(accent, background)
+    primary = _button(accent, background, exact=exact)
     # The secondary button is a quieter tint of the main colour, so the two stay related.
     secondary = _button(mix(background, primary.bg, 0.3), background)
     link = _or_heading(fit(accent, readable), heading, readable)
@@ -498,6 +503,17 @@ class EventTheme:
     preset: str | None = None
     # Swatches taken from the background image when source is EXTRACTED (shown to the admin).
     palette: tuple[str, ...] = field(default=())
+    text_outline: str | None = None
+    countdown_colour: str | None = None
+    countdown_outline: str | None = None
+
+    def participant_tokens(self) -> dict[str, str]:
+        tokens = dict(self.tokens)
+        for key in ("text_outline", "countdown_colour", "countdown_outline"):
+            value = getattr(self, key)
+            if value is not None:
+                tokens[key] = value
+        return tokens
 
     def problems(self) -> list[str]:
         found: list[str] = []
@@ -511,6 +527,11 @@ class EventTheme:
         bad = [key for key, value in self.tokens.items() if not HEX.fullmatch(value)]
         if bad:
             found.append(f"theme colours must be #RRGGBB: {', '.join(sorted(bad))}")
+        if self.text_outline is not None and not HEX.fullmatch(self.text_outline):
+            found.append("text outline colour must be #RRGGBB")
+        if any(value is not None and not HEX.fullmatch(value)
+               for value in (self.countdown_colour, self.countdown_outline)):
+            found.append("countdown colours must be #RRGGBB")
         if self.preset is not None and self.preset not in PRESETS:
             found.append(f"unknown theme preset: {self.preset}")
         if len(self.palette) > PALETTE_MAX or not all(HEX.fullmatch(c) for c in self.palette):
@@ -523,6 +544,9 @@ class EventTheme:
             source=self.source,
             preset=self.preset,
             palette=tuple(c.upper() for c in self.palette),
+            text_outline=self.text_outline.upper() if self.text_outline else None,
+            countdown_colour=self.countdown_colour.upper() if self.countdown_colour else None,
+            countdown_outline=self.countdown_outline.upper() if self.countdown_outline else None,
         )
 
 

@@ -423,9 +423,64 @@ export function ThemeEditor({
           </div>
         )}
         <p className={styles.helper}>
-          Hover, pressed and disabled shades, the other button, links, borders and helper text
-          follow these two colours and stay readable.
+          Your button and text colours are kept as chosen. Check the preview and contrast warnings.
         </p>
+      </div>
+
+      <div className={styles.mainRow} role="group" aria-label="Text outline">
+        <label>
+          <input
+            type="checkbox"
+            checked={Boolean(theme.text_outline)}
+            disabled={disabled}
+            onChange={(e) => onChange({ ...theme, text_outline: e.target.checked ? '#000000' : null })}
+          />
+          Outline text
+        </label>
+        {theme.text_outline && (
+          <MainColour
+            label="Text outline colour"
+            value={theme.text_outline}
+            onChange={(text_outline) => onChange({ ...theme, text_outline })}
+            disabled={disabled}
+          />
+        )}
+      </div>
+      <div className={styles.mainRow} role="group" aria-label="Countdown appearance">
+        <MainColour
+          label="Countdown number colour"
+          value={theme.countdown_colour ?? mainColours.text}
+          onChange={(countdown_colour) => onChange({ ...theme, countdown_colour })}
+          disabled={disabled}
+        />
+        {theme.countdown_colour && (
+          <button type="button" className={styles.actionButton} disabled={disabled}
+            onClick={() => onChange({ ...theme, countdown_colour: null })}>
+            Use text colour
+          </button>
+        )}
+        <label>
+          <input
+            type="checkbox"
+            checked={Boolean(theme.countdown_outline)}
+            disabled={disabled}
+            onChange={(e) => onChange({ ...theme, countdown_outline: e.target.checked ? '#000000' : null })}
+          />
+          Outline countdown number
+        </label>
+        {theme.countdown_outline && (
+          <MainColour
+            label="Countdown outline colour"
+            value={theme.countdown_outline}
+            onChange={(countdown_outline) => onChange({ ...theme, countdown_outline })}
+            disabled={disabled}
+          />
+        )}
+        <span className={styles.countdownSample} aria-hidden="true" style={{
+          color: theme.countdown_colour ?? mainColours.text,
+          backgroundColor: theme.tokens.background,
+          WebkitTextStroke: theme.countdown_outline ? `2px ${theme.countdown_outline}` : undefined,
+        }}>3</span>
       </div>
 
       {problems.length > 0 ? (

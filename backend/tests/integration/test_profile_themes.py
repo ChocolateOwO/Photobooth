@@ -47,6 +47,35 @@ def test_theme_and_builtin_frames_are_saved_and_normalized(
     assert settings["enabled_layouts"] == ["print_3x4", "print_4x6", "strip_2x6"]
 
 
+
+def test_manual_colours_and_independent_outlines_survive_save(
+    kiosk_client: TestClient, container: Container
+) -> None:
+    headers = login(kiosk_client, container)
+    theme = _theme("minimal_light")
+    response = kiosk_client.post(
+        "/api/admin/themes/main-colours",
+        json={"tokens": theme["tokens"], "button": "#80ff80", "text": "#ffffff", "exact": True},
+        headers=headers,
+    )
+    assert response.status_code == 200, response.text
+    tokens = response.json()["tokens"]
+    assert tokens["primary_bg"] == "#80FF80"
+    assert tokens["heading"] == tokens["body"] == "#FFFFFF"
+    theme.update(
+        tokens=tokens, source="custom", text_outline="#123abc",
+        countdown_colour="#ffda68", countdown_outline="#17304a",
+    )
+    response = kiosk_client.post(BASE, json=_body(theme=theme), headers=headers)
+    assert response.status_code == 201, response.text
+    profile_id = response.json()["id"]
+    persisted = kiosk_client.get(f"{BASE}/{profile_id}", headers=headers).json()["settings"]["theme"]
+    assert persisted["text_outline"] == "#123ABC"
+    assert persisted["countdown_colour"] == "#FFDA68"
+    assert persisted["countdown_outline"] == "#17304A"
+    assert persisted["tokens"] == tokens
+
+
 def test_extracted_theme_keeps_its_palette(kiosk_client: TestClient, container: Container) -> None:
     headers = login(kiosk_client, container)
     theme = {

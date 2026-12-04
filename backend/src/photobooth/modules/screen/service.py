@@ -26,9 +26,13 @@ Clock = Callable[[], float]
 class PcCameraService:
     """The camera an organizer chose in Admin for the TV booth."""
 
-    def __init__(self, cameras: PcCameras, choice: CameraChoiceStore) -> None:
+    def __init__(
+        self, cameras: PcCameras, choice: CameraChoiceStore,
+        default_camera: Callable[[], int | None] = lambda: None,
+    ) -> None:
         self._cameras = cameras
         self._choice = choice
+        self._default_camera = default_camera
 
     def cameras(self) -> list[PcCameraInfo]:
         return self._cameras.available()
@@ -36,16 +40,20 @@ class PcCameraService:
     def chosen(self) -> int | None:
         return self._choice.load()
 
+    def _active_camera(self) -> int | None:
+        index = self.chosen()
+        return index if index is not None else self._default_camera()
+
     def chosen_is_hub(self) -> bool:
         """True when the chosen camera is one the Mice Hub shares (the PC must not open it)."""
-        index = self._choice.load()
+        index = self._active_camera()
         return index is not None and index >= HUB_CAMERA_INDEX_BASE
 
     def choose(self, index: int | None) -> None:
         self._choice.save(index)
 
     def frame(self, max_width: int | None = None) -> bytes:
-        index = self._choice.load()
+        index = self._active_camera()
         if index is None:
             index = 0  # until an organizer chooses: the PC's first camera, like a browser does
         return self._cameras.frame(index, max_width)

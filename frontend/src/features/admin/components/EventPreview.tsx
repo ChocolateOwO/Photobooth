@@ -123,10 +123,12 @@ function PreviewScreen({ settings, templates, frames, mode }: EventPreviewProps 
     : null
   const logoUrl = settings.logo_asset_id ? api.assetContentUrl(settings.logo_asset_id) : null
 
+  const tokens = { ...settings.theme.tokens }
+  if (settings.theme.text_outline) tokens.text_outline = settings.theme.text_outline
   if (mode === 'start') {
     return (
       <StartScreen
-        tokens={settings.theme.tokens}
+        tokens={tokens}
         backgroundImageUrl={backgroundUrl}
         logoUrl={logoUrl}
         startText={settings.start_button_text}
@@ -141,7 +143,7 @@ function PreviewScreen({ settings, templates, frames, mode }: EventPreviewProps 
   )
   return (
     <EventScreen
-      tokens={settings.theme.tokens}
+      tokens={tokens}
       backgroundImageUrl={backgroundUrl}
       className={styles.galleryScreen}
       label="Frame selection preview"
