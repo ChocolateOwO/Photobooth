@@ -1,3 +1,4 @@
+import { useActivityToolbarTheme } from './useActivityToolbarTheme'
 import { useEffect, useRef, type ReactNode } from 'react'
 
 import { useApiClient } from '../../shared/api/ApiClientContext'
@@ -22,6 +23,7 @@ import styles from './BoothShell.module.css'
  * than half-working underneath.
  */
 export function BoothShell({ children }: { children: ReactNode }) {
+  useActivityToolbarTheme()
   useEnterImmersive()
   const api = useApiClient()
   const booth = useBoothServices()
