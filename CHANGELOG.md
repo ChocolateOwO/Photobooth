@@ -1,5 +1,7 @@
 # Changelog
 
+- Share the active booth palette with the MICE activity toolbar in embedded mode.
+
 ## 2026-12-05 · Codex
 
 - Use device-neutral camera and pairing labels for phones, tablets, computers and TVs.
