@@ -13,7 +13,7 @@ param(
 )
 
 . (Join-Path $PSScriptRoot 'lib\common.ps1')
-Assert-DummyLayout
+Assert-SandboxLayout
 $python = Get-VenvPython
 if ($DryRun -and $Resume) { throw 'Use -DryRun or -Resume, not both' }
 

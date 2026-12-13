@@ -411,7 +411,11 @@ def with_main_colours(
         surface = fit(surface, [(heading, TEXT_AA)])
         input_bg = fit(input_bg, [(heading, TEXT_AA)])
     readable = [(background, TEXT_AA), (surface, TEXT_AA)]
-    body = heading if exact else _or_heading(fit(mix(heading, background, 0.1), readable), heading, readable)
+    body = (
+        heading
+        if exact
+        else _or_heading(fit(mix(heading, background, 0.1), readable), heading, readable)
+    )
     muted = _or_heading(fit(mix(heading, background, 0.36), pages), heading, pages)
     primary = _button(accent, background, exact=exact)
     # The secondary button is a quieter tint of the main colour, so the two stay related.
@@ -529,8 +533,10 @@ class EventTheme:
             found.append(f"theme colours must be #RRGGBB: {', '.join(sorted(bad))}")
         if self.text_outline is not None and not HEX.fullmatch(self.text_outline):
             found.append("text outline colour must be #RRGGBB")
-        if any(value is not None and not HEX.fullmatch(value)
-               for value in (self.countdown_colour, self.countdown_outline)):
+        if any(
+            value is not None and not HEX.fullmatch(value)
+            for value in (self.countdown_colour, self.countdown_outline)
+        ):
             found.append("countdown colours must be #RRGGBB")
         if self.preset is not None and self.preset not in PRESETS:
             found.append(f"unknown theme preset: {self.preset}")
@@ -634,6 +640,15 @@ PRESET_LIST: tuple[Preset, ...] = (
         "#EA580C",
         "#7C2D12",
         "celebration_gold",
+    ),
+    _preset(
+        "christmas",
+        "Christmas",
+        "Snowy cream with Christmas red and pine green.",
+        "#FFF6EA",
+        "#C8102E",
+        "#1B5E20",
+        "xmas_santa_peek",
     ),
 )
 PRESETS: dict[str, Preset] = {preset.id: preset for preset in PRESET_LIST}

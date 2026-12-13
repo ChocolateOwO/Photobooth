@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 
 import {
   AdminApiError,
+  ANY_SIZE_LAYOUT,
   FRAME_LIMITS,
   type Frame,
   type TemplateSummary,
@@ -21,7 +22,7 @@ import {
 import { IconButton, PillButton, PillGroup } from '../components/ui/Controls'
 import { MessageDialog } from '../components/ui/MessageDialog'
 import { Modal } from '../components/ui/Modal'
-import { layoutLabel } from '../frameCatalog'
+import { isThemeLayout, layoutGroup, layoutLabel, THEME_GROUP, THEME_GROUP_LABEL } from '../frameCatalog'
 import styles from './FrameManagerPage.module.css'
 
 type FramesState = 'loading' | 'error' | 'ready'
@@ -46,7 +47,7 @@ function errorLines(err: unknown, fallback: string): string[] {
 /** Refuses what the server would refuse anyway, before anything is sent. */
 function fileProblem(file: File): string | null {
   if (file.type !== FRAME_LIMITS.mime) return 'The frame must be a PNG file.'
-  if (file.size > FRAME_LIMITS.maxBytes) return 'The frame must be 10 MB or smaller.'
+  if (file.size > FRAME_LIMITS.maxBytes) return 'The frame must be 25 MB or smaller.'
   return null
 }
 
@@ -261,33 +262,29 @@ function FrameRow({ frame, label, onPreview, onDetails, onRename, onReplace, onD
       <span className={styles.rowActions}>
         <IconButton icon="details" label={`Details of ${frame.name}`} onClick={onDetails} />
         <IconButton icon="preview" label={`Preview ${frame.name}`} onClick={onPreview} />
-        {frame.builtin ? (
-          <span className={styles.readOnly} title="Built-in frames can not be replaced, renamed or deleted.">
-            Read-only
-          </span>
-        ) : (
-          <>
-            <IconButton icon="rename" label={`Rename ${frame.name}`} onClick={onRename} />
-            <IconButton
-              icon="replace"
-              label={`Replace file for ${frame.name}`}
-              onClick={() => replaceInput.current?.click()}
-            />
-            <input
-              ref={replaceInput}
-              type="file"
-              accept="image/png"
-              aria-label={`New PNG file for ${frame.name}`}
-              className={styles.visuallyHidden}
-              tabIndex={-1}
-              onChange={(e) => {
-                const file = e.target.files?.[0]
-                e.target.value = ''
-                if (file) onReplace(file)
-              }}
-            />
-            <IconButton icon="delete" danger label={`Delete ${frame.name}`} onClick={onDelete} />
-          </>
+        {/* Built-in frames can be renamed and given another picture too; only deleting them is
+            kept for the frames the admin added. */}
+        <IconButton icon="rename" label={`Rename ${frame.name}`} onClick={onRename} />
+        <IconButton
+          icon="replace"
+          label={`Replace file for ${frame.name}`}
+          onClick={() => replaceInput.current?.click()}
+        />
+        <input
+          ref={replaceInput}
+          type="file"
+          accept="image/png"
+          aria-label={`New PNG file for ${frame.name}`}
+          className={styles.visuallyHidden}
+          tabIndex={-1}
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            e.target.value = ''
+            if (file) onReplace(file)
+          }}
+        />
+        {!frame.builtin && (
+          <IconButton icon="delete" danger label={`Delete ${frame.name}`} onClick={onDelete} />
         )}
       </span>
     </li>
@@ -368,7 +365,8 @@ function UploadDialog({
   const [name, setName] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [errors, setErrors] = useState<string[]>([])
-  const template = templates.find((t) => t.key === layout) ?? templates[0]
+  const anySize = layout === ANY_SIZE_LAYOUT
+  const template = anySize ? undefined : (templates.find((t) => t.key === layout) ?? templates[0])
 
   const onFile = (e: ChangeEvent<HTMLInputElement>) => {
     const picked = e.target.files?.[0] ?? null
@@ -385,7 +383,7 @@ function UploadDialog({
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    if (uploadMutation.isPending || !template) return
+    if (uploadMutation.isPending || (!template && !anySize)) return
     const trimmed = name.trim()
     const problems: string[] = []
     if (!trimmed) problems.push('Enter a frame name.')
@@ -397,7 +395,11 @@ function UploadDialog({
     setErrors(problems)
     if (problems.length > 0 || !file) return
     try {
-      await uploadMutation.mutateAsync({ templateKey: template.key, name: trimmed, file })
+      await uploadMutation.mutateAsync({
+        templateKey: anySize ? ANY_SIZE_LAYOUT : (template?.key ?? ''),
+        name: trimmed,
+        file,
+      })
       onUploaded(trimmed)
     } catch (err: unknown) {
       setErrors(errorLines(err, 'Upload failed.'))
@@ -418,6 +420,7 @@ function UploadDialog({
             className={styles.input}
             disabled={uploadMutation.isPending}
           >
+            <option value={ANY_SIZE_LAYOUT}>Any size: a new photo size from this frame</option>
             {templates.map((t) => (
               <option key={t.key} value={t.key}>
                 {t.name} ({t.width_px} × {t.height_px} px)
@@ -447,10 +450,18 @@ function UploadDialog({
             disabled={uploadMutation.isPending}
           />
         </label>
+        {anySize && (
+          <p className={styles.guidance} data-testid="upload-guidance">
+            PNG with transparency (RGBA) at any size, up to 25 MB. Erase each place a photo should
+            show: every fully transparent hole becomes one photo, numbered top to bottom and left
+            to right. The frame becomes a new photo size you can offer in Event Profiles. Draw at
+            300 DPI for print (for example 1800 × 1200 px for 6 × 4 in).
+          </p>
+        )}
         {template && (
           <p className={styles.guidance} data-testid="upload-guidance">
             PNG with transparency (RGBA), exactly {template.width_px} × {template.height_px} px, not
-            animated, up to 10 MB. Each photo area must be at least 95% transparent. The layout's
+            animated, up to 25 MB. Each photo area must be at least 95% transparent. The layout's
             Details show the exact photo positions.
           </p>
         )}
@@ -554,7 +565,7 @@ export function FrameManagerPage() {
     .filter((f) => {
       if (filter === 'builtin' && !f.builtin) return false
       if (filter === 'uploaded' && f.builtin) return false
-      if (![FILTER_ALL, 'builtin', 'uploaded'].includes(filter) && f.template_key !== filter) return false
+      if (![FILTER_ALL, 'builtin', 'uploaded'].includes(filter) && layoutGroup(f.template_key) !== filter) return false
       return f.name.toLocaleLowerCase().includes(needle)
     })
     .sort((a, b) => order(a.template_key) - order(b.template_key) || Number(b.builtin) - Number(a.builtin))
@@ -590,7 +601,8 @@ export function FrameManagerPage() {
   const filters = templates
     ? [
         { value: FILTER_ALL, label: 'All' },
-        ...templates.map((t) => ({ value: t.key, label: layoutLabel(t) })),
+        ...templates.filter((t) => !isThemeLayout(t.key)).map((t) => ({ value: t.key, label: layoutLabel(t) })),
+        ...(templates.some((t) => isThemeLayout(t.key)) ? [{ value: THEME_GROUP, label: THEME_GROUP_LABEL }] : []),
         { value: 'builtin', label: 'Built-in' },
         { value: 'uploaded', label: 'Uploaded' },
       ]

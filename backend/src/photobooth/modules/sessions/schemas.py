@@ -161,7 +161,7 @@ class DeliveryLinkResponse(BaseModel):
     """The take-home link. Shown on the booth screen only; it is the guest's key to the photos."""
 
     url: str
-    expires_at: datetime
+    expires_at: datetime | None
     qr_svg: str = Field(description="The link as a QR code (SVG, dark on light).")
 
     @classmethod
@@ -199,6 +199,18 @@ class BoothSessionResponse(BaseModel):
     countdown_seconds: int
     mirror: bool
     retake_mode: str
+    retakes_per_photo: int = Field(
+        description="How many retakes the guest has: per photo, or for the whole visit"
+    )
+    retake_limit: str = Field(
+        description="per_photo: retakes_per_photo for each photo; total: retakes_per_photo "
+        "for the whole visit, shared by its photos"
+    )
+    shot_advance: str = Field(
+        description="auto: photos start by themselves; tap: guest presses Start before each; "
+        "first: guest presses Start once, then the others start by themselves"
+    )
+    decorate_seconds: int = Field(description="Seconds the guest has to decorate")
     inactivity_timeout_s: int
     expected_captures: int
     taken: int
@@ -226,6 +238,10 @@ class BoothSessionResponse(BaseModel):
             countdown_seconds=session.countdown_seconds,
             mirror=session.mirror,
             retake_mode=str(session.retake_mode),
+            retakes_per_photo=session.profile.retakes_per_photo,
+            retake_limit=session.profile.retake_limit,
+            shot_advance=session.profile.shot_advance,
+            decorate_seconds=session.profile.decorate_seconds,
             inactivity_timeout_s=session.profile.inactivity_timeout_s,
             expected_captures=session.expected_capture_count,
             taken=session.successful_capture_count,

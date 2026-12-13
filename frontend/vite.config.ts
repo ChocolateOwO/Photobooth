@@ -3,7 +3,8 @@ import { defineConfig } from 'vite'
 import { bundledHelp } from './vite.help.ts'
 
 // Build-time instance identity for pairing and health checks.
-const instance = process.env.PHOTOBOOTH_INSTANCE === 'main' ? 'main' : 'dummy'
+const instance = process.env.PHOTOBOOTH_INSTANCE ??
+  (process.env.VITEST || process.env.NODE_ENV === 'test' ? 'sandbox' : 'main')
 const kioskPort = Number(process.env.PHOTOBOOTH_KIOSK_PORT ?? '8111')
 const kioskTarget = `http://127.0.0.1:${kioskPort}`
 

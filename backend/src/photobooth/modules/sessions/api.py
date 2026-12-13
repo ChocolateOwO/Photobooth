@@ -33,6 +33,7 @@ from photobooth.modules.sessions.domain import (
     CaptureNotFoundError,
     CaptureRefusedError,
     DecorationRefusedError,
+    DeliveryTemporarilyUnavailableError,
     EligibilityRefusedError,
     FrameFileNotFoundError,
     FrameNotOfferedError,
@@ -338,10 +339,27 @@ def delivery_link(
     response.headers["Cache-Control"] = "no-store"
     try:
         return DeliveryLinkResponse.of(service.delivery_link(device, session_id))
+    except DeliveryTemporarilyUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
+        ) from exc
     except SessionNotFoundError as exc:
         raise _not_found(exc) from exc
     except (SessionClosedError, TransitionRefusedError) as exc:
         raise _conflict(exc) from exc
+
+
+@router.get(
+    "/{session_id}/animation.gif",
+    response_class=Response,
+    responses={200: {"content": {"image/gif": {}}}},
+)
+def animation(session_id: SessionId, service: Service, device: Device) -> Response:
+    try:
+        data = service.animation(device, session_id)
+    except (SessionNotFoundError, OutputNotFoundError) as exc:
+        raise _not_found(exc) from exc
+    return Response(content=data, media_type="image/gif", headers=_IMAGE_HEADERS)
 
 
 @router.get(

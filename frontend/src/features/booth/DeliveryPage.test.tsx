@@ -37,6 +37,10 @@ function visit(overrides: Partial<BoothSessionState> = {}): BoothSessionState {
     countdown_seconds: 3,
     mirror: true,
     retake_mode: 'per_photo',
+    retakes_per_photo: 4,
+    retake_limit: 'per_photo',
+    shot_advance: 'auto',
+    decorate_seconds: 180,
     inactivity_timeout_s: 60,
     expected_captures: 6,
     taken: 6,
@@ -62,6 +66,7 @@ const MENU: FrameMenu = {
   theme: { background: '#101418', heading: '#FFFFFF', primary_bg: '#AA3311', primary_text: '#FFFFFF' },
   start_screen: { start_button_text: 'Start', logo_url: null, background_url: null },
   countdown_seconds: 3,
+  footer: { mode: 'none', text: '', image_url: null, height_pct: 10 },
 }
 
 function json(body: unknown, status = 200): Response {
@@ -159,6 +164,35 @@ describe('DeliveryPage (the finished photos)', () => {
     expect(booth.links).toBe(0)
   })
 
+  it('keeps all five downloads available after a Drive error and shows the folder after retry', async () => {
+    const { fetcher } = server(visit({
+      expected_captures: 3,
+      taken: 3,
+      shots: [1, 2, 3].map((shot_index) => ({
+        shot_index, attempt_no: 1, done: true, capture_id: `capture-${shot_index}`,
+      })),
+      outputs: DELIVERED_OUTPUTS.slice(0, 1),
+    }))
+    const driveUrl = 'https://drive.google.com/drive/folders/this-visit'
+    let attempts = 0
+    renderDone((path) => {
+      if (!path.endsWith('/delivery')) return fetcher(path)
+      attempts += 1
+      return Promise.resolve(attempts === 1
+        ? json({ detail: 'Drive unavailable' }, 503)
+        : json({ ...LINK, url: driveUrl, expires_at: null }))
+    })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Google Drive')
+    const downloads = within(screen.getByRole('navigation', { name: 'ดาวน์โหลดรูป' }))
+    expect(downloads.getAllByRole('link').map((link) => link.getAttribute('download'))).toEqual([
+      'photo-1.jpg', 'photo-2.jpg', 'photo-3.jpg', 'framed-1.jpg', 'animation.gif',
+    ])
+    await userEvent.click(screen.getByRole('button', { name: 'ลองอัปโหลดอีกครั้ง' }))
+    expect(await screen.findByTestId('delivery-url')).toHaveAttribute('href', driveUrl)
+    expect(screen.getByRole('link', { name: 'บันทึก QR' })).toHaveAttribute('download', 'photobooth-qr.svg')
+    expect(attempts).toBe(2)
+  })
+
   it('says so when the photos can not be shown, and starts over', async () => {
     const { booth, fetcher } = server(visit(), true)
     renderDone(fetcher)
@@ -183,6 +217,12 @@ describe('DeliveryPage (the finished photos)', () => {
     renderDone(fetcher)
     await screen.findByTestId('finished-photos')
     await userEvent.click(screen.getByRole('button', { name: 'Done' }))
+    // A guest who taps Done by mistake is asked first; "Not yet" keeps the QR code on screen.
+    await userEvent.click(await screen.findByRole('button', { name: 'Not yet' }))
+    expect(screen.getByTestId('delivery-qr')).toBeInTheDocument()
+    expect(booth.gaveUp).toBe(0)
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }))
+    await userEvent.click(await screen.findByRole('button', { name: "Yes, I'm done" }))
     expect(await screen.findByText('the start screen')).toBeInTheDocument()
     expect(booth.gaveUp).toBe(1)
   })
@@ -198,10 +238,11 @@ describe('DeliveryPage (the finished photos)', () => {
       return fetcher(path, init)
     })
     await screen.findByTestId('finished-photos')
-    const done = screen.getByRole('button', { name: 'Done' })
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    const yes = await screen.findByRole('button', { name: "Yes, I'm done" })
     act(() => {
-      fireEvent.click(done)
-      fireEvent.click(done) // the second tap, in the same frame
+      fireEvent.click(yes)
+      fireEvent.click(yes) // the second tap, in the same frame
     })
     await act(async () => {
       vi.advanceTimersByTime(LEAVE_DEADLINE_MS + 100)

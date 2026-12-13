@@ -40,7 +40,14 @@ class FakeCameras:
 def cameras(container: Container) -> FakeCameras:
     fake = FakeCameras()
     store = JsonCameraChoiceStore(container.settings.config_dir / "pc-camera.json")
-    container.registry.register(PcCameraService, PcCameraService(fake, store))
+    container.registry.register(
+        PcCameraService,
+        PcCameraService(
+            fake,
+            store,
+            resolution=JsonCameraChoiceStore(container.settings.config_dir / "capture-width.json"),
+        ),
+    )
     return fake
 
 
@@ -99,7 +106,6 @@ def test_a_host_name_is_refused_only_ip_addresses_count(container: Container) ->
     )
     with TestClient(app, base_url="http://evil.example:18125") as client:
         assert client.get("/api/health").status_code == 400
-
 
 
 def test_managed_tv_reuses_a_guest_only_session(container: Container) -> None:
@@ -188,6 +194,14 @@ def test_the_paired_tv_gets_pictures_of_the_chosen_camera(
     assert tv_client.get("/api/booth/camera/frame.jpg").content.endswith(b"-1")
     assert tv_client.get("/api/booth/camera/frame.jpg?preview=true").status_code == 200
     assert cameras.asked[-1] == (1, 960)
+    reduced = kiosk_client.put(
+        "/api/admin/screen/camera", json={"capture_width": 2048}, headers=headers
+    )
+    assert reduced.status_code == 200
+    assert reduced.json()["camera_index"] == 1
+    assert reduced.json()["capture_width"] == 2048
+    assert tv_client.get("/api/booth/camera/frame.jpg").status_code == 200
+    assert cameras.asked[-1] == (1, 2048)
 
 
 def test_a_missing_camera_answers_503(
@@ -222,26 +236,3 @@ def test_a_paired_device_without_admin_login_can_not_choose(
         headers={"Origin": "http://127.0.0.1:18111", KEY_HEADER: key},
     )
     assert response.status_code == 401
-
-
-def test_a_hub_camera_can_be_chosen_and_the_booth_is_told_to_use_the_server(
-    kiosk_client: TestClient, container: Container, cameras: FakeCameras
-) -> None:
-    headers = login(kiosk_client, container)
-    # Nothing chosen, or one of this PC's own cameras: the PC's browser opens it itself.
-    assert kiosk_client.get("/api/booth/camera/source").json() == {"hub": False}
-    kiosk_client.put("/api/admin/screen/camera", json={"index": 1}, headers=headers)
-    assert kiosk_client.get("/api/booth/camera/source").json() == {"hub": False}
-    # A Hub camera number (100 and up) is accepted; the booth must then take pictures from the PC.
-    chosen = kiosk_client.put("/api/admin/screen/camera", json={"index": 345}, headers=headers)
-    assert chosen.status_code == 200
-    assert chosen.json()["camera_index"] == 345
-    source = kiosk_client.get("/api/booth/camera/source")
-    assert source.json() == {"hub": True}
-    assert source.headers["cache-control"] == "no-store"
-    too_high = kiosk_client.put("/api/admin/screen/camera", json={"index": 900}, headers=headers)
-    assert too_high.status_code == 422
-
-
-def test_the_camera_source_needs_a_paired_booth(tv_client: TestClient) -> None:
-    assert tv_client.get("/api/booth/camera/source").status_code == 401

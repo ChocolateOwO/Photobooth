@@ -7,10 +7,12 @@ from typing import Protocol
 from photobooth.modules.booth.domain import (
     DEFAULT_START_TEXT,
     ActiveEvent,
+    AssetKind,
     BoothFrame,
     EventImage,
     EventImages,
     EventOffer,
+    Footer,
     FrameDirectory,
     FrameMenu,
     FrameNotOfferedError,
@@ -57,13 +59,30 @@ class BoothService:
         return offer
 
     @staticmethod
-    def _asset_of(offer: EventOffer, kind: StartImageKind) -> str | None:
-        return offer.logo_asset_id if kind == "logo" else offer.background_asset_id
+    def _asset_of(offer: EventOffer, kind: StartImageKind) -> tuple[str | None, AssetKind]:
+        if kind == "footer":
+            return offer.footer_logo_asset_id, "logo"
+        if kind == "logo":
+            return offer.logo_asset_id, "logo"
+        return offer.background_asset_id, "background"
+
+    def _version(self, offer: EventOffer, kind: StartImageKind) -> str | None:
+        asset_id, asset_kind = self._asset_of(offer, kind)
+        return None if asset_id is None else self._images.version(asset_id, asset_kind)
+
+    def _footer(self, offer: EventOffer) -> Footer:
+        """The bottom mark; a picture that is gone shows the words instead of an empty band."""
+        image = self._version(offer, "footer") if offer.footer_mode == "image" else None
+        mode = offer.footer_mode
+        if mode == "image" and image is None:
+            mode = "text"
+        if mode == "text" and not offer.footer_text.strip():
+            mode = "none"
+        return Footer(mode, offer.footer_text.strip(), image, offer.footer_height_pct)
 
     def _start_screen(self, offer: EventOffer) -> StartScreen:
         def version(kind: StartImageKind) -> str | None:
-            asset_id = self._asset_of(offer, kind)
-            return None if asset_id is None else self._images.version(asset_id, kind)
+            return self._version(offer, kind)
 
         return StartScreen(
             start_text=offer.start_button_text.strip() or DEFAULT_START_TEXT,
@@ -74,8 +93,8 @@ class BoothService:
     def start_image(self, kind: StartImageKind) -> EventImage:
         """The active event's own logo or background; nothing else can be fetched this way."""
         offer = self._offer()
-        asset_id = self._asset_of(offer, kind)
-        image = None if asset_id is None else self._images.image(asset_id, kind)
+        asset_id, asset_kind = self._asset_of(offer, kind)
+        image = None if asset_id is None else self._images.image(asset_id, asset_kind)
         if image is None:
             raise ImageNotSetError(kind)
         return image
@@ -84,7 +103,7 @@ class BoothService:
         """Every valid frame of the event's photo sizes whose layout is known, in stable order."""
         offer = self._offer(profile_id)
         frames: list[BoothFrame] = []
-        for frame in self._frames.offered(offer.layouts):
+        for frame in self._frames.offered(offer.layouts, offer.hidden_frames):
             facts = self._layouts.facts(frame.template_key, frame.template_version)
             if facts is None:
                 continue
@@ -105,6 +124,7 @@ class BoothService:
             theme_tokens=offer.theme_tokens,
             start_screen=self._start_screen(offer),
             countdown_seconds=offer.countdown_seconds,
+            footer=self._footer(offer),
         )
 
     def _offered(self, frame_id: str) -> BoothFrame:

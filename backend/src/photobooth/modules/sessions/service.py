@@ -448,6 +448,8 @@ class BoothSessionService:
                 raise TransitionRefusedError("that photo has not been taken yet")
             for shot in wanted:
                 self._check_attempt_room(session_id, shot)
+            if session.profile.retake_limit == "total":
+                self._check_visit_retakes(session, wanted)
             again = self._repository.allocate_retake(
                 session_id, session.state_version, wanted, self._clock.now()
             )
@@ -709,6 +711,13 @@ class BoothSessionService:
             except Exception as exc:  # a stored photo that vanished is not a 500 for the booth
                 raise OutputNotFoundError() from exc
 
+    def animation(self, device_id: str, session_id: str) -> bytes:
+        with self._locks.held(session_id):
+            session = self._owned(device_id, session_id)
+            if session.state is not SessionState.DELIVERED:
+                raise OutputNotFoundError()
+            return self._links.animation(session_id)
+
     def delivery_link(self, device_id: str, session_id: str) -> DeliveryLink:
         """The take-home link and QR code for a delivered visit.
 
@@ -718,7 +727,7 @@ class BoothSessionService:
             session = self._load(device_id, session_id)
             if session.state is not SessionState.DELIVERED:
                 raise TransitionRefusedError("the finished photos are not ready yet")
-            link = self._links.ensure(session_id)
+            link = self._links.ensure(session_id, is_test=session.is_test)
             if link.new:  # a reload showing the same code again is not news
                 self._record("link_shown", session, renewed=link.renewed)
             return link
@@ -1091,8 +1100,29 @@ class BoothSessionService:
         # A photo that was never taken starts at attempt 1; a retake moves the number on.
         if attempt_no != expected:
             raise StaleAttemptError(shot_index, expected)
-        if attempt_no > MAX_ATTEMPTS_PER_SHOT:
+        if attempt_no > self._max_attempts(session_id):
             raise TooManyCapturesError(shot_index)
+
+    def _max_attempts(self, session_id: str) -> int:
+        session = self._repository.get(session_id)
+        return session.profile.max_attempts if session is not None else MAX_ATTEMPTS_PER_SHOT
+
+    def _check_visit_retakes(self, session: BoothSession, wanted: Sequence[int]) -> None:
+        """An event that counts retakes for the whole visit: refuse one that would go past it.
+
+        Each photo's latest attempt says how often it was taken again. Retaking every photo
+        together counts once, as the guest pressed once.
+        """
+        latest: dict[int, int] = {}
+        for capture in self._repository.captures(session.id):
+            latest[capture.shot_index] = max(latest.get(capture.shot_index, 0), capture.attempt_no)
+        again = [attempt - 1 for attempt in latest.values()]
+        if session.retake_mode is RetakeMode.ALL:
+            used, asked = max(again, default=0), 1
+        else:
+            used, asked = sum(again), len(wanted)
+        if used + asked > session.profile.retakes_per_photo:
+            raise TransitionRefusedError("this visit has no retakes left")
 
     def _check_attempt_room(self, session_id: str, shot_index: int) -> None:
         attempts = [
@@ -1100,7 +1130,7 @@ class BoothSessionService:
             for capture in self._repository.captures(session_id)
             if capture.shot_index == shot_index
         ]
-        if max(attempts, default=0) + 1 > MAX_ATTEMPTS_PER_SHOT:
+        if max(attempts, default=0) + 1 > self._max_attempts(session_id):
             raise TooManyCapturesError(shot_index)
 
     def _owned(self, device_id: str, session_id: str) -> BoothSession:

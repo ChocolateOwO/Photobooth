@@ -23,7 +23,6 @@ from photobooth.core.migrations import Migrator
 from photobooth.main import KioskAppOptions, create_kiosk_app
 from photobooth.modules.frames.builtin import builtin_frame_id
 from photobooth.modules.sessions.domain import (
-    MAX_ATTEMPTS_PER_SHOT,
     CaptureAsset,
     CaptureStatus,
     Operation,
@@ -398,9 +397,18 @@ def test_a_photo_may_not_be_retaken_endlessly(
     kiosk_client: TestClient, container: Container
 ) -> None:
     admin, device = booth(kiosk_client, container)
-    activate(kiosk_client, admin, enabled_layouts=["print_3x4"], retake_mode="per_photo")
+    # The event allows two retakes of each photo: three attempts in all.
+    activate(
+        kiosk_client,
+        admin,
+        enabled_layouts=["print_3x4"],
+        retake_mode="per_photo",
+        retakes_per_photo=2,
+    )
     session = choose(kiosk_client, device, start(kiosk_client, device)["id"], PRINT34)
-    for attempt in range(1, MAX_ATTEMPTS_PER_SHOT + 1):
+    assert session["retakes_per_photo"] == 2
+    attempts = 3
+    for attempt in range(1, attempts + 1):
         assert (
             send(
                 kiosk_client, device, session["id"], 1, attempt=attempt, key=f"a{attempt}"
@@ -410,10 +418,43 @@ def test_a_photo_may_not_be_retaken_endlessly(
         retaken = kiosk_client.post(
             f"{SESSIONS}/{session['id']}/retake", json={"shot_index": 1}, headers=device
         )
-        if attempt == MAX_ATTEMPTS_PER_SHOT:
+        if attempt == attempts:
             assert retaken.status_code == 409
         else:
             assert retaken.status_code == 200, retaken.text
+
+
+def test_an_event_can_count_retakes_for_the_whole_visit(
+    kiosk_client: TestClient, container: Container
+) -> None:
+    admin, device = booth(kiosk_client, container)
+    # Two retakes for the whole visit, shared by its two photos.
+    activate(
+        kiosk_client,
+        admin,
+        enabled_layouts=["print_3x4"],
+        retake_mode="per_photo",
+        retakes_per_photo=2,
+        retake_limit="total",
+    )
+    session = choose(kiosk_client, device, start(kiosk_client, device)["id"], PRINT34)
+    assert (session["retakes_per_photo"], session["retake_limit"]) == (2, "total")
+    for shot in (1, 2):
+        assert send(kiosk_client, device, session["id"], shot, key=f"t{shot}").status_code == 200
+
+    def retake(shot: int) -> Any:
+        return kiosk_client.post(
+            f"{SESSIONS}/{session['id']}/retake", json={"shot_index": shot}, headers=device
+        )
+
+    assert retake(1).status_code == 200
+    assert send(kiosk_client, device, session["id"], 1, attempt=2, key="r1").status_code == 200
+    assert retake(2).status_code == 200
+    assert send(kiosk_client, device, session["id"], 2, attempt=2, key="r2").status_code == 200
+    # Both retakes are used, though each photo was taken again only once.
+    used_up = retake(1)
+    assert used_up.status_code == 409
+    assert "no retakes left" in used_up.json()["detail"]
 
 
 def test_another_device_can_not_read_or_continue_this_visit(
@@ -723,6 +764,10 @@ def test_the_organizer_tests_a_saved_profile_without_activating_it(
     assert menu.status_code == 200, menu.text
     assert menu.json()["countdown_seconds"] == 9
     assert {frame["plan"]["template_key"] for frame in menu.json()["frames"]} == {"print_3x4"}
+    # Previews of the profile under test load although it is not the active event.
+    preview = kiosk_client.get(menu.json()["frames"][0]["preview_url"], headers=admin)
+    assert preview.status_code == 200, preview.text
+    assert preview.content.startswith(b"\xff\xd8")
 
     started = kiosk_client.post(
         TEST_SESSIONS,

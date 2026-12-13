@@ -5,9 +5,16 @@
   top: 0;
   left: 0;
   width: 100%;
-  height: 100vh;
-  height: 100dvh;
+  /* A screen larger than full HD (a 4K display) shows the same booth enlarged, so buttons,
+     text and pictures keep their proportions; `zoom` also enlarges screen units, hence the
+     division. The factor is set by BoothShell (1 on a full HD screen or smaller). */
+  zoom: var(--pb-booth-zoom, 1);
+  height: calc(100vh / var(--pb-booth-zoom, 1));
+  height: calc(100dvh / var(--pb-booth-zoom, 1));
   z-index: 50;
+  /* The navigation row and the screen stack; the screen takes the rest of the height. */
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   box-sizing: border-box;
   /* Notches and rounded corners: the booth keeps its controls out of them. */
@@ -29,13 +36,72 @@
 }
 
 /* Whatever screen is inside fills it exactly, and brings its own event theme. */
-.shell > * {
+.screen {
+  flex: 1 1 auto;
+  min-height: 0;
   width: 100%;
-  height: 100%;
+}
+
+.backBar {
+  flex: 0 0 auto;
+  padding: 7px 8px;
 }
 
 /* The screen under a reconnecting cover stays mounted; its own screen fills it the same way. */
 .screen > * {
   width: 100%;
   height: 100%;
+}
+
+/* A tall portrait kiosk (a 4K or full HD screen turned on its side) stands on the floor, so its
+   lowest part is out of easy reach. There every booth screen ends well above the bottom edge:
+   its buttons sit higher, and the event's own background still fills the band below them.
+   (BoothShell marks such a screen, and lays it out large, like a big phone: see boothZoom.) */
+.shell[data-tall-kiosk] .screen > [data-event-theme] {
+  box-sizing: border-box;
+  padding-bottom: calc(16vh / var(--pb-booth-zoom, 1));
+  padding-bottom: calc(16dvh / var(--pb-booth-zoom, 1));
+}
+
+/* On the tall kiosk the mark sits in the middle of the band the raised screens leave free. */
+.shell[data-tall-kiosk] > [data-testid='booth-footer'] {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc((16vh - var(--pb-footer-h) * 1vh) / 2 / var(--pb-booth-zoom, 1));
+  bottom: calc((16dvh - var(--pb-footer-h) * 1dvh) / 2 / var(--pb-booth-zoom, 1));
+}
+
+/* Every frame size stays in sight on the kiosk (Christmas included): the size buttons wrap onto
+   a second row instead of scrolling sideways out of view. */
+.shell[data-tall-kiosk] [role='tablist'][aria-label='Frame sizes'] {
+  flex-wrap: wrap;
+  justify-content: center;
+  overflow-x: visible;
+}
+
+/* The reserved navigation row and the content share the active event surface. */
+.shell[data-themed] {
+  background-color: var(--ev-background, var(--pb-color-bg));
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.shell[data-themed] .screen > [data-event-theme] {
+  background-color: transparent;
+}
+
+.backLink {
+  background: var(--ev-primary-bg, #343434);
+  color: var(--ev-primary-text, #fff);
+}
+
+.backLink:hover {
+  background: var(--ev-primary-hover, var(--ev-primary-bg, #343434));
+}
+
+.backLink:focus-visible {
+  outline: 2px solid var(--ev-focus-ring, currentColor);
+  outline-offset: 2px;
 }

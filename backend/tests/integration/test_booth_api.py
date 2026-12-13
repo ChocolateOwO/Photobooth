@@ -10,7 +10,7 @@ from PIL import Image
 from PIL.PngImagePlugin import PngInfo
 
 from photobooth.container import Container
-from photobooth.modules.frames.builtin import builtin_frame_id
+from photobooth.modules.frames.builtin import builtin_frame_id, builtin_frames
 from tests.integration.admin_support import ORIGIN, device_headers, login
 from tests.integration.test_frames_api import upload
 
@@ -68,7 +68,7 @@ def test_menu_lists_only_offered_frames_in_order_with_their_plan(
     profile = _activate(kiosk_client, headers, ["strip_2x6", "print_3x4"], surprise=True)
 
     # Participants do not need an admin session: a paired kiosk browser is enough.
-    kiosk_client.cookies.delete("pb_admin_dummy", path="/api/admin")
+    kiosk_client.cookies.delete("pb_admin_sandbox", path="/api/admin")
     menu = kiosk_client.get(MENU)
     assert menu.status_code == 200, menu.text
     assert menu.headers["cache-control"] == "no-store"
@@ -76,12 +76,13 @@ def test_menu_lists_only_offered_frames_in_order_with_their_plan(
     # Every valid frame of the chosen sizes (also uploads), sizes in catalogue order, built-in
     # frames first; nothing of a size the event does not offer.
     assert [f["id"] for f in data["frames"]] == [
-        GOLD34,
-        builtin_frame_id("midnight", "print_3x4"),
-        builtin_frame_id("minimal_light", "print_3x4"),
-        builtin_frame_id("celebration_gold", "strip_2x6"),
-        STRIP,
-        builtin_frame_id("minimal_light", "strip_2x6"),
+        *(
+            frame.id
+            for frame in sorted(
+                builtin_frames(), key=lambda frame: (frame.template_key, frame.name)
+            )
+            if frame.template_key in {"print_3x4", "strip_2x6"}
+        ),
         mine["id"],
     ]
     assert other["id"] not in [f["id"] for f in data["frames"]]
@@ -99,7 +100,7 @@ def test_menu_lists_only_offered_frames_in_order_with_their_plan(
     assert plans["strip_2x6"] | {"frame_id": None} == {
         "frame_id": None,
         "template_key": "strip_2x6",
-        "layout_label": "2×6",
+        "layout_label": "2\u00d76",
         "captures": 6,
         "outputs": 2,
         "photos_per_output": 3,
@@ -108,7 +109,7 @@ def test_menu_lists_only_offered_frames_in_order_with_their_plan(
         # One photo of the strip, not the whole strip: the booth frames the camera like this.
         "photo_slot": {"width": 540, "height": 405},
     }
-    assert (plans["print_3x4"]["layout_label"], plans["print_3x4"]["captures"]) == ("3×4", 2)
+    assert (plans["print_3x4"]["layout_label"], plans["print_3x4"]["captures"]) == ("3\u00d74", 2)
     assert plans["print_3x4"]["output_label"] is None
     assert plans["print_3x4"]["photo_slot"] == {"width": 810, "height": 540}
     assert "print_4x6" not in plans
@@ -139,7 +140,8 @@ def test_surprise_me_needs_two_frames(kiosk_client: TestClient, container: Conta
     headers = login(kiosk_client, container)
     _activate(kiosk_client, headers, ["strip_2x6"], surprise=True)
     several = kiosk_client.get(MENU).json()
-    assert len(several["frames"]) == 3 and several["allow_surprise_me"] is True
+    every_strip = [frame for frame in builtin_frames() if frame.template_key == "strip_2x6"]
+    assert len(several["frames"]) == len(every_strip) and several["allow_surprise_me"] is True
 
 
 def test_the_menu_carries_the_plan_of_every_offered_frame(
@@ -154,7 +156,7 @@ def test_the_menu_carries_the_plan_of_every_offered_frame(
     assert plan == {
         "frame_id": LIGHT46,
         "template_key": "print_4x6",
-        "layout_label": "4×6",
+        "layout_label": "4\u00d76",
         "captures": 4,
         "outputs": 1,
         "photos_per_output": 4,
@@ -231,7 +233,7 @@ def test_start_screen_gives_only_presentation_data(
         logo_asset_id=logo_id,
         background_asset_id=background_id,
     )
-    kiosk_client.cookies.delete("pb_admin_dummy", path="/api/admin")
+    kiosk_client.cookies.delete("pb_admin_sandbox", path="/api/admin")
 
     menu = kiosk_client.get(MENU)
     assert menu.status_code == 200, menu.text
@@ -247,6 +249,7 @@ def test_start_screen_gives_only_presentation_data(
         "theme",
         "start_screen",
         "countdown_seconds",
+        "footer",
     }
     # No asset ids, storage, profile internals or admin-only texts reach participants.
     text = menu.text

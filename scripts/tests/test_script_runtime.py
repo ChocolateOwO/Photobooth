@@ -77,7 +77,7 @@ def record_dir() -> Iterator[Path]:
 
 def _start_line(role: str) -> str:
     # Start-Process joins arguments verbatim, so arguments with spaces carry their own quotes
-    # (exactly as run-dummy.ps1 quotes its paths).
+    # (exactly as run-sandbox.ps1 quotes its paths).
     args = f"@('-c', '\"import time; time.sleep(120)\"', '{MARKER}')"
     return (
         f"$null = & $start '{role}' '{MARKER}' {_q(sys.executable)} {args} {_q(APP_ROOT)} '' ''; "
@@ -144,7 +144,7 @@ def test_clear_environment_removes_inherited_photobooth_and_playwright_variables
     assert result.stdout.strip().splitlines()[-1] == "0"
 
 
-def test_playwright_browsers_are_isolated_in_dummy_runtime_storage() -> None:
+def test_playwright_browsers_are_isolated_in_sandbox_runtime_storage() -> None:
     result = _ps("$p = Use-IsolatedPlaywrightBrowsers; $env:PLAYWRIGHT_BROWSERS_PATH")
     assert result.returncode == 0, result.stderr
     path = Path(result.stdout.strip().splitlines()[-1])

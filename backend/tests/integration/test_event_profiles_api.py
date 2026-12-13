@@ -293,7 +293,7 @@ def test_unauthorized_access_is_refused(
 ) -> None:
     created = _create(kiosk_client, admin)
     url = f"{BASE}/{created['id']}"
-    kiosk_client.cookies.delete("pb_admin_dummy", path="/api/admin")
+    kiosk_client.cookies.delete("pb_admin_sandbox", path="/api/admin")
     for method, path, payload in (
         ("GET", BASE, None),
         ("POST", BASE, body(name="X")),

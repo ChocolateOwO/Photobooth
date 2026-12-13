@@ -50,7 +50,7 @@ def test_second_milestone_patch_applies_on_previous_milestone(workspace: dict[st
     result = _run(workspace, second, *_approved(workspace, second), number="002", slug="feature")
     assert result.returncode == 0, result.stderr
     manifest = json.loads(
-        (workspace["patches"] / "dummy-patch-002-feature" / "manifest.json").read_text(
+        (workspace["patches"] / "sandbox-patch-002-feature" / "manifest.json").read_text(
             encoding="utf-8"
         )
     )
@@ -64,7 +64,7 @@ def test_merge_commit_in_milestone_range_is_refused(workspace: dict[str, Path]) 
     _baseline(workspace)
     git(repo, "switch", "-q", "-c", "ui/001-work")
     commit_file(repo, "frontend/a.txt", "ui\n", "ui work")
-    git(repo, "switch", "-q", "dummy")
+    git(repo, "switch", "-q", "sandbox")
     commit_file(repo, "backend/b.txt", "backend\n", "backend work")
     git(repo, "merge", "-q", "--no-ff", "-m", "merge ui", "ui/001-work")
     merged = git(repo, "rev-parse", "HEAD")

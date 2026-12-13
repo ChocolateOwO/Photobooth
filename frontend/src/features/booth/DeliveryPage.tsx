@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { type BoothSessionState, type DeliveryLink } from '../../shared/api/client'
+import { ApiError, type BoothSessionState, type DeliveryLink } from '../../shared/api/client'
 import { useApiClient } from '../../shared/api/ApiClientContext'
 import {
   EventButton,
@@ -14,13 +14,13 @@ import { useBoothMenu } from './boothMenu'
 import { useBoothServices } from './boothServices'
 import { LEAVE_DEADLINE_MS, settleWithin } from './kiosk'
 import styles from './DeliveryPage.module.css'
+import { FinishDialog } from './FinishDialog'
 
 /**
  * The end of a visit: the finished photos and the QR code that takes them home.
  *
  * The finished photos were made when the guest confirmed their decorations; this screen shows them
- * next to the take-home link. The link lives only on this screen and in the guest's phone; the booth
- * never stores it. When the guest is done, or walks away, the booth goes back to its start.
+ * next to the take-home link. When the guest is done, or walks away, the booth goes back to its start.
  */
 
 /** How often the booth checks whether anybody is still there. */
@@ -47,7 +47,10 @@ export function DeliveryPage() {
   const [link, setLink] = useState<DeliveryLink | null>(null)
   const [stage, setStage] = useState<Stage>('loading')
   const [problem, setProblem] = useState<string | null>(null)
+  const [retry, setRetry] = useState(0)
+  const [driveFailed, setDriveFailed] = useState(false)
   const [leaving, setLeaving] = useState(false)
+  const [askingDone, setAskingDone] = useState(false)
   const leavingNow = useRef(false)
   const activity = useRef(0)
 
@@ -82,16 +85,20 @@ export function DeliveryPage() {
         if (!alive) return
         setLink(issued)
         setStage('ready')
-      } catch {
+      } catch (error) {
         if (!alive) return
         setStage('failed')
-        setProblem('Sorry, your photos could not be shown. Please start over.')
+        const uploadFailed = error instanceof ApiError && error.status === 503
+        setDriveFailed(uploadFailed)
+        setProblem(uploadFailed
+          ? 'ส่งรูปขึ้น Google Drive ยังไม่สำเร็จ รูปยังอยู่ในเครื่อง กรุณาลองอีกครั้ง'
+          : 'Sorry, your photos could not be shown. Please start over.')
       }
     })()
     return () => {
       alive = false
     }
-  }, [api, booth])
+  }, [api, booth, retry])
 
   // ---- leaving --------------------------------------------------------------------------
   const leave = useCallback(
@@ -128,9 +135,12 @@ export function DeliveryPage() {
 
   const tokens = menu.isSuccess ? menu.data.theme : {}
   const outputs = session?.outputs ?? []
+  const shots = session?.shots ?? []
+  const drive = link?.expires_at === null
+  const qrImage = link ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(link.qr_svg)}` : ''
 
   return (
-    <BoothShell>
+    <BoothShell tokens={tokens}>
       <EventScreen tokens={tokens} className={styles.screen} label="Your photos">
         {stage === 'loading' && (
           <div className={styles.making} role="status" data-testid="loading-photos">
@@ -142,13 +152,15 @@ export function DeliveryPage() {
         {stage === 'failed' && (
           <div className={styles.making} role="alert">
             <EventMessage kind="error">{problem}</EventMessage>
-            <EventButton variant="primary" onClick={() => void leave(false)}>
-              Start over
-            </EventButton>
+            {driveFailed && <EventButton onClick={() => {
+              setStage('loading')
+              setRetry((attempt) => attempt + 1)
+            }}>ลองอัปโหลดอีกครั้ง</EventButton>}
+            {!driveFailed && <EventButton onClick={() => void leave(false)}>Start over</EventButton>}
           </div>
         )}
 
-        {stage === 'ready' && session && link && (
+        {(stage === 'ready' || (stage === 'failed' && driveFailed)) && session && (
           <>
             <div className={styles.header}>
               <EventHeading level={1}>Your photos are ready!</EventHeading>
@@ -177,35 +189,71 @@ export function DeliveryPage() {
                 ))}
               </ul>
 
-              <section className={styles.take} aria-labelledby="take-home">
+              {link && <section className={styles.take} aria-labelledby="take-home">
                 <h2 id="take-home" className={styles.takeTitle}>
-                  Scan to take them home
+                  {drive ? 'สแกน QR เพื่อรับรูปใน Google Drive' : 'Scan to take them home'}
                 </h2>
                 <img
                   className={styles.qr}
-                  src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(link.qr_svg)}`}
+                  src={qrImage}
                   alt="QR code that opens your photos"
                   data-testid="delivery-qr"
                 />
-                <EventText>
-                  Point your phone camera at the code. Your phone must be on the same Wi-Fi as
-                  the booth.
-                </EventText>
-                <p className={styles.url} data-testid="delivery-url">
-                  {link.url}
-                </p>
-                <EventText muted>The link works until {until(link.expires_at)}.</EventText>
-              </section>
+                {drive ? <>
+                  <div className={styles.driveActions}>
+                    <a href={link.url} target="_blank" rel="noreferrer" data-testid="delivery-url">
+                      เปิด Google Drive
+                    </a>
+                    <a href={qrImage} download="photobooth-qr.svg">บันทึก QR</a>
+                  </div>
+                </> : <>
+                  <EventText>
+                    Point your phone camera at the code. Your phone must be on the same Wi-Fi as the booth.
+                  </EventText>
+                  <p className={styles.url} data-testid="delivery-url">{link.url}</p>
+                  {link.expires_at && <EventText muted>The link works until {until(link.expires_at)}.</EventText>}
+                </>}
+              </section>}
             </div>
+            <nav className={styles.downloads} aria-label="ดาวน์โหลดรูป">
+              {shots.map((shot) => shot.capture_id && (
+                <a key={shot.capture_id} download={`photo-${shot.shot_index}.jpg`}
+                  href={api.captureImageUrl(session.id, shot.capture_id, shot.version ?? undefined)}>
+                  รูป {shot.shot_index}
+                </a>
+              ))}
+              {outputs.map((output) => (
+                <a key={output.id} download={`framed-${output.output_index}.jpg`}
+                  href={api.outputImageUrl(session.id, output.id, output.version)}>
+                  รูปรวมกรอบ{outputs.length > 1 ? ` ${output.output_index}` : ''}
+                </a>
+              ))}
+              {shots.some((shot) => shot.capture_id) && (
+                <a href={api.animationUrl(session.id)} download="animation.gif">GIF</a>
+              )}
+            </nav>
             <div className={styles.actions}>
               <EventButton
                 variant="primary"
                 disabled={leaving}
-                onClick={() => void leave(false)}
+                onClick={() => setAskingDone(true)}
               >
                 Done
               </EventButton>
             </div>
+            {askingDone && (
+              <FinishDialog
+                title="Have you got your photos?"
+                text="Scan the QR code first. After Done, this screen goes back to the start and the code is gone."
+                finishLabel="Yes, I'm done"
+                keepLabel="Not yet"
+                onKeep={() => setAskingDone(false)}
+                onFinish={() => {
+                  setAskingDone(false)
+                  void leave(false)
+                }}
+              />
+            )}
           </>
         )}
       </EventScreen>

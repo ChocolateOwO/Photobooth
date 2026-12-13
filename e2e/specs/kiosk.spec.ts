@@ -216,10 +216,10 @@ test('a camera unplugged and plugged back in carries on with the same visit', as
 test('the start page says which version runs and leads to the booth and Admin', async ({ page }) => {
   await pairAndSignIn(page)
   await page.goto('/')
-  await expect(page.getByTestId('version')).toContainText(/Version \S+ · API \d+ · dummy/)
+  await expect(page.getByTestId('version')).toContainText(/Version \S+ · API \d+ · sandbox/)
   await expect(page.getByTestId('version')).toContainText('database 0012_policy_per_event')
-  await expect(page.getByRole('link', { name: 'Admin' })).toBeVisible()
-  await page.getByRole('link', { name: 'Open the booth' }).click()
+  await expect(page.getByRole('link', { name: 'หน้าจัดการ' })).toBeVisible()
+  await page.getByRole('link', { name: 'เริ่มถ่ายรูป' }).click()
   await expect(page).toHaveURL(/\/booth$/)
   await expect(page.getByTestId('booth-shell')).toBeVisible()
 })

@@ -35,7 +35,7 @@
 }
 
 .backLink:hover {
-  background-color: rgba(255, 255, 255, 0.12);
+  background-color: var(--pb-color-border);
 }
 
 .editorLayout {
@@ -58,7 +58,7 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: stretch;
     height: calc(100vh - var(--editor-top, 200px) - 40px);
-    min-height: 0;
+    min-height: 360px;
   }
 
   .formColumn {
@@ -92,7 +92,7 @@
   padding: calc(var(--pb-space) * 1.5);
   background-color: var(--pb-color-surface);
   border-radius: var(--pb-radius);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--pb-color-border);
   display: flex;
   flex-direction: column;
   gap: var(--pb-space);
@@ -103,7 +103,7 @@
   font-size: 24px;
   font-weight: 700;
   color: var(--pb-color-text);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--pb-color-border);
   padding-bottom: 12px;
 }
 
@@ -123,7 +123,7 @@
   min-height: var(--pb-touch-target);
   padding: 0 16px;
   border-radius: var(--pb-radius);
-  border: 2px solid rgba(255, 255, 255, 0.15);
+  border: 2px solid var(--pb-color-border);
   background-color: var(--pb-color-bg);
   color: var(--pb-color-text);
   font: inherit;
@@ -139,7 +139,7 @@
   min-height: 120px;
   padding: 16px;
   border-radius: var(--pb-radius);
-  border: 2px solid rgba(255, 255, 255, 0.15);
+  border: 2px solid var(--pb-color-border);
   background-color: var(--pb-color-bg);
   color: var(--pb-color-text);
   font: inherit;
@@ -189,7 +189,7 @@
   width: var(--pb-touch-target);
   padding: 4px;
   border-radius: var(--pb-radius);
-  border: 2px solid rgba(255, 255, 255, 0.2);
+  border: 2px solid var(--pb-color-border);
   background-color: var(--pb-color-bg);
   cursor: pointer;
   box-sizing: border-box;
@@ -239,7 +239,7 @@
   margin: 0;
   padding: var(--pb-space);
   border-radius: var(--pb-radius);
-  border: 2px solid rgba(255, 255, 255, 0.15);
+  border: 2px solid var(--pb-color-border);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -324,14 +324,14 @@
   padding: var(--pb-space);
   background-color: var(--pb-color-bg);
   border-radius: var(--pb-radius);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--pb-color-border);
 }
 
 .select {
   min-height: var(--pb-touch-target);
   padding: 0 16px;
   border-radius: var(--pb-radius);
-  border: 2px solid rgba(255, 255, 255, 0.15);
+  border: 2px solid var(--pb-color-border);
   background-color: var(--pb-color-surface);
   color: var(--pb-color-text);
   font: inherit;
@@ -405,10 +405,10 @@
 }
 
 .inlineLink:hover {
-  text-decoration-color: var(--pb-color-dummy);
+  text-decoration-color: var(--pb-color-sandbox);
 }
 
 .inlineLink:focus-visible {
-  outline: 3px solid var(--pb-color-dummy);
+  outline: 3px solid var(--pb-color-sandbox);
   outline-offset: 2px;
 }

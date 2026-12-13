@@ -74,13 +74,27 @@ def to_srgb(
     return result
 
 
-def _open(data: bytes, what: str) -> Image.Image:
+def _turned(image: Image.Image) -> bool:
+    """A photo stored on its side (EXIF orientation 5-8): its width and height swap later."""
+    try:
+        return image.getexif().get(0x0112, 1) in (5, 6, 7, 8)
+    except Exception:  # unreadable EXIF: decode the picture in full
+        return True
+
+
+def _open(data: bytes, what: str, cover: tuple[int, int] | None = None) -> Image.Image:
+    """The decoded picture. With `cover` (a slot's size) a JPEG is decoded at the smallest scale
+    that still covers that slot (1/2, 1/4 or 1/8 of a 4K photo), which is many times faster and
+    looks the same after the slot's own LANCZOS fit."""
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
             image = Image.open(io.BytesIO(data))
             if image.width * image.height > MAX_INPUT_PIXELS:
                 raise RenderError(f"{what} is too large ({image.width}x{image.height})")
+            if cover is not None and image.format == "JPEG" and not _turned(image):
+                scale = max(cover[0] / image.width, cover[1] / image.height)
+                image.draft("RGB", (round(image.width * scale), round(image.height * scale)))
             image.load()
     except RenderError:
         raise
@@ -152,7 +166,8 @@ class PillowPhotoRenderer(PhotoRenderer):
             capture_id = assignment.capture.capture_id
             if capture_id not in job.images:
                 raise RenderError(f"missing image for capture {capture_id}")
-            opened = _open(job.images[capture_id], f"capture {capture_id}")
+            rect = assignment.slot.rect
+            opened = _open(job.images[capture_id], f"capture {capture_id}", (rect.w, rect.h))
             photo = to_srgb(
                 ImageOps.exif_transpose(opened),
                 f"capture {capture_id}",
@@ -161,7 +176,6 @@ class PillowPhotoRenderer(PhotoRenderer):
             )
             if job.mirror:
                 photo = ImageOps.mirror(photo)
-            rect = assignment.slot.rect
             fitted = ImageOps.fit(
                 photo, (rect.w, rect.h), method=Image.Resampling.LANCZOS, centering=(0.5, 0.5)
             )

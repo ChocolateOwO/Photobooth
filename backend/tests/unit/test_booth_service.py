@@ -41,12 +41,12 @@ class Frames:
     def __init__(self, known: dict[str, str]) -> None:
         self.known = known  # id -> template key
 
-    def offered(self, layouts: Sequence[str]) -> list[OfferedFrame]:
+    def offered(self, layouts: Sequence[str], hidden: Sequence[str] = ()) -> list[OfferedFrame]:
         return [
             OfferedFrame(frame_id, frame_id.upper(), key, 1, "ab" * 32)
             for layout in layouts
             for frame_id, key in self.known.items()
-            if key == layout
+            if key == layout and frame_id not in hidden
         ]
 
 

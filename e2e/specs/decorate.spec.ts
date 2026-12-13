@@ -70,7 +70,7 @@ async function previewLoaded(page: Page): Promise<void> {
  * How far apart two pictures are, in the browser: both are drawn into the same small grid and
  * compared cell by cell. Returns the mean and the 98th-percentile cell difference (0..255).
  *
- * Measured on Dummy (2026-10-01): a correct preview scores mean 1.5-2, p98 13-23. The largest
+ * Measured on Sandbox (2026-10-01): a correct preview scores mean 1.5-2, p98 13-23. The largest
  * single cells (up to ~75) sit on sharp edges such as the frame's moon, where a 180-pixel-wide
  * screenshot and the 600-pixel print are resampled differently, so the largest cell is not a
  * useful bound. Real mistakes score far higher: a missing sticker p98 107, a mirrored preview

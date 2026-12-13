@@ -11,17 +11,19 @@ const PROFILE = 'E2E Booth'
 const EMPTY = 'E2E No frames'
 // Every frame of the chosen sizes (3×4 and 2×6), in the booth's stable order: sizes in catalogue
 // order, then built-in frames first and names A-Z. (No frames are uploaded before this spec.)
+const FRAME_NAMES = [
+  'Celebration Gold', 'Coastal Club', 'Disco Pop', 'Garden Tea', 'Golden Hour',
+  'I LOVE U', 'Love Bloom', 'Midnight', 'Minimal Light', 'Retro Film', 'Rose Letter', 'You & Me',
+]
 const OFFERED = [
-  { name: 'Celebration Gold', label: '3×4', summary: '3×4 • 2 photos' },
-  { name: 'Midnight', label: '3×4', summary: '3×4 • 2 photos' },
-  { name: 'Minimal Light', label: '3×4', summary: '3×4 • 2 photos' },
-  { name: 'Celebration Gold', label: '2×6', summary: '2×6 • 6 photos • 2 strips' },
-  { name: 'Midnight', label: '2×6', summary: '2×6 • 6 photos • 2 strips' },
-  { name: 'Minimal Light', label: '2×6', summary: '2×6 • 6 photos • 2 strips' },
-] as const
+  ...FRAME_NAMES.map((name) => ({ name, summary: '3×4 • 2 photos' })),
+  ...FRAME_NAMES.map((name) => ({ name, summary: '2×6 • 6 photos • 2 strips' })),
+]
+const STRIP_INDEX = FRAME_NAMES.length + FRAME_NAMES.indexOf('Midnight')
+const SIZES = ['3×4', '4×6', '2×6', '2×6 · 3 shots']
 
 function sizePill(page: Page, label: string) {
-  return page.getByRole('group', { name: 'Photo sizes available' }).getByRole('button', { name: new RegExp(`^${label}`) })
+  return page.getByRole('group', { name: 'Photo sizes available' }).getByRole('button', { name: new RegExp(`^${label},`) })
 }
 
 test('the organizer chooses photo sizes, the countdown and Surprise me', async ({ page }) => {
@@ -30,15 +32,16 @@ test('the organizer chooses photo sizes, the countdown and Surprise me', async (
   await page.getByLabel('Profile name').fill(PROFILE)
   await page.getByLabel('Title', { exact: true }).fill('Pick a frame')
   // A new profile offers every size; the Event Profile has no per-frame controls at all.
-  for (const label of ['3×4', '4×6', '2×6']) {
+  for (const label of SIZES) {
     await expect(sizePill(page, label)).toHaveAttribute('aria-pressed', 'true')
-    await expect(sizePill(page, label)).toHaveAccessibleName(`${label}, 3 frames`)
+    await expect(sizePill(page, label)).toHaveAccessibleName(`${label}, ${FRAME_NAMES.length} frames`)
   }
   await expect(page.getByLabel('Search frames')).toHaveCount(0)
   await expect(page.getByRole('switch', { name: /to participants$/ })).toHaveCount(0)
   await sizePill(page, '4×6').click()
+  await sizePill(page, '2×6 · 3 shots').click()
   await expect(sizePill(page, '4×6')).toHaveAttribute('aria-pressed', 'false')
-  await expect(page.getByTestId('available-frames-summary')).toHaveText('6 frames available to participants.')
+  await expect(page.getByTestId('available-frames-summary')).toHaveText('24 frames available to participants.')
 
   const countdown = page.getByRole('spinbutton', { name: 'Countdown before each photo' })
   await expect(countdown).toHaveValue('5')
@@ -63,7 +66,7 @@ test('a profile without photo sizes can not be activated and says so in a centre
   await page.getByRole('link', { name: 'New profile' }).click()
   await page.getByLabel('Profile name').fill(EMPTY)
   await page.getByLabel('Title', { exact: true }).fill('Nothing yet')
-  for (const label of ['3×4', '4×6', '2×6']) await sizePill(page, label).click()
+  for (const label of SIZES) await sizePill(page, label).click()
   await expect(page.getByRole('alert').filter({ hasText: 'No photo size is chosen' })).toBeVisible()
   await page.getByRole('button', { name: 'Save profile' }).click()
   await expect(page).toHaveURL(/\/admin\/profiles\/[0-9a-f-]{36}$/)
@@ -201,9 +204,9 @@ test('participants move through full-size frames one at a time, then confirm and
   expect(await page.evaluate(() => window.scrollY)).toBe(0)
 
   // A different aspect ratio (the 2×6 strip) is also shown whole.
-  await page.getByRole('button', { name: `Show ${OFFERED[4]?.name ?? ''}` }).nth(1).click()
-  await settledOn(page, slideLabel(4))
-  const strip = slides.nth(4).getByRole('img')
+  await page.getByRole('button', { name: `Show ${OFFERED[STRIP_INDEX]?.name ?? ''}` }).nth(1).click()
+  await settledOn(page, slideLabel(STRIP_INDEX))
+  const strip = slides.nth(STRIP_INDEX).getByRole('img')
   await expect.poll(() => strip.evaluate((img: HTMLImageElement) => img.naturalWidth), { timeout: 20_000 }).toBeGreaterThan(0)
   const stripFit = await fits(strip)
   expect(stripFit.ratio).toBeCloseTo(stripFit.natural, 1)
@@ -217,20 +220,20 @@ test('participants move through full-size frames one at a time, then confirm and
 
   // A size filter shows only that size and starts again at its first frame.
   await page.getByRole('tab', { name: '2×6' }).click()
-  await expect(slides).toHaveCount(3)
-  await settledOn(page, `${OFFERED[3]?.name ?? ''}, 1 of 3`)
-  await expect(slides.first().getByText('1 of 3')).toBeVisible()
+  await expect(slides).toHaveCount(FRAME_NAMES.length)
+  await settledOn(page, `${FRAME_NAMES[0]}, 1 of ${FRAME_NAMES.length}`)
+  await expect(slides.first().getByText(`1 of ${FRAME_NAMES.length}`)).toBeVisible()
   await page.getByRole('tab', { name: 'All' }).click()
   await settledOn(page, slideLabel(0))
 
   // "Use this frame" only asks, in a centred pop-up over the carousel.
-  await page.getByRole('button', { name: `Show ${OFFERED[4]?.name ?? ''}` }).nth(1).click()
-  await settledOn(page, slideLabel(4))
-  await slides.nth(4).getByRole('button', { name: 'Use this frame' }).click()
+  await page.getByRole('button', { name: `Show ${OFFERED[STRIP_INDEX]?.name ?? ''}` }).nth(1).click()
+  await settledOn(page, slideLabel(STRIP_INDEX))
+  await slides.nth(STRIP_INDEX).getByRole('button', { name: 'Use this frame' }).click()
   const question = page.getByRole('dialog', { name: 'Use this frame?' })
   await expect(question).toBeVisible()
-  await expect(question.getByText(OFFERED[4]?.name ?? '', { exact: true })).toBeVisible()
-  await expect(question.getByText(OFFERED[4]?.summary ?? '', { exact: true })).toBeVisible()
+  await expect(question.getByText(OFFERED[STRIP_INDEX]?.name ?? '', { exact: true })).toBeVisible()
+  await expect(question.getByText(OFFERED[STRIP_INDEX]?.summary ?? '', { exact: true })).toBeVisible()
   expect(await page.evaluate(() => sessionStorage.getItem('pb.booth.chosenFrame'))).toBeNull()
   // Centred, compact, and no second large copy of the frame.
   const box = await question.boundingBox()
@@ -257,9 +260,9 @@ test('participants move through full-size frames one at a time, then confirm and
     await leave()
     await expect(question).toHaveCount(0)
     expect(await page.evaluate(() => sessionStorage.getItem('pb.booth.chosenFrame'))).toBeNull()
-    await settledOn(page, slideLabel(4))
+    await settledOn(page, slideLabel(STRIP_INDEX))
     // The button that asked has the focus again.
-    await expect(slides.nth(4).getByRole('button', { name: 'Use this frame' })).toBeFocused()
+    await expect(slides.nth(STRIP_INDEX).getByRole('button', { name: 'Use this frame' })).toBeFocused()
     await page.keyboard.press('Enter')
   }
 
@@ -274,12 +277,12 @@ test('participants move through full-size frames one at a time, then confirm and
   await page.getByRole('button', { name: 'Stop and start over' }).click()
   await expect(page).toHaveURL(/\/booth$/)
   await page.goto('/booth/frames')
-  await settledOn(page, slideLabel(4))
+  await settledOn(page, slideLabel(STRIP_INDEX))
 
   // Surprise me moves to one of the offered frames without asking anything.
   await page.getByRole('button', { name: 'Surprise me' }).click()
   const surprised = (await inView(page)).label
-  expect(OFFERED.map((o, index) => slideLabel(index))).toContain(surprised)
+  expect(OFFERED.map((_, index) => slideLabel(index))).toContain(surprised)
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 

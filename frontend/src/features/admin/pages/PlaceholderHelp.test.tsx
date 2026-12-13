@@ -102,7 +102,7 @@ describe('placeholder and helper text', () => {
       'Seconds counted down before each photo is taken (1–10).',
     )
     expect(screen.getByLabelText('Logo image')).toHaveAccessibleDescription(
-      'PNG or JPEG, up to 5 MB. A transparent PNG works best.',
+      'PNG or JPEG of any size. A transparent PNG works best.',
     )
     expect(screen.getByLabelText('Background image')).toHaveAccessibleDescription(
       'PNG or JPEG, up to 12 MB. A 16:9 image fills the screen best.',

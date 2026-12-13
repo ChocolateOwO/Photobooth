@@ -27,11 +27,11 @@ def test_the_system_page_tells_the_organizer_how_the_booth_is(
     assert answer.headers["cache-control"] == "no-store"
     body = answer.json()
     assert body == body | {
-        "instance": "dummy",
+        "instance": "sandbox",
         "database": "ok",
         "active_event": "Garden Party",
         "visits_in_progress": 1,
-        "schema_revision": "0012_policy_per_event",
+        "schema_revision": "0020_retake_limit",
         "last_cleanup_errors": [],
     }
     assert body["disk_total_bytes"] >= body["disk_free_bytes"] > 0
@@ -71,7 +71,7 @@ def test_the_last_cleanup_stays_shown_after_many_checks(
 def test_the_booth_address_is_where_the_screens_are(
     kiosk_client: TestClient, container: Container, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """P12-R7: Main's backend serves the screens itself; Dummy's come from its own UI port."""
+    """P12-R7: Main's backend serves the screens itself; Sandbox's come from its own UI port."""
     _admin, device = booth(kiosk_client, container)
     base = container.settings
 

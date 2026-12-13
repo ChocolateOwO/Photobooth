@@ -17,7 +17,7 @@ from photobooth.core.config import AppSettings
 def _init_env(root: Path, profile: str = "test") -> Path:
     env = root / "config" / "photobooth.env"
     args = [
-        "init-env", "--instance", "dummy", "--profile", profile, "--instance-root", str(root),
+        "init-env", "--instance", "sandbox", "--profile", profile, "--instance-root", str(root),
         "--output", str(env), "--kiosk-port", "18111", "--delivery-port", "18113",
         "--delivery-host", "127.0.0.1",
     ]  # fmt: skip
@@ -38,7 +38,7 @@ def test_environment_variables_do_not_override_env_file(
     thai_root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     env = _init_env(thai_root)
-    victim_root = thai_root.parent / f"{thai_root.name}-real-dummy"
+    victim_root = thai_root.parent / f"{thai_root.name}-real-sandbox"
     for key, value in {
         **HOSTILE,
         "PHOTOBOOTH_INSTANCE_ROOT": str(victim_root),
@@ -47,7 +47,7 @@ def test_environment_variables_do_not_override_env_file(
         monkeypatch.setenv(key, value)
 
     settings = AppSettings.from_env_file(env)
-    assert settings.instance == "dummy"
+    assert settings.instance == "sandbox"
     assert settings.profile == "test"
     assert settings.instance_root == thai_root
     assert settings.db_path == thai_root / "data" / "db" / "photobooth.sqlite"
@@ -80,7 +80,7 @@ def test_migration_subprocess_with_inherited_dev_settings_touches_only_its_file(
     assert not victim_root.exists()
     with sqlite3.connect(thai_root / "data" / "db" / "photobooth.sqlite") as conn:
         row = conn.execute("SELECT value FROM app_meta WHERE key='instance'").fetchone()
-    assert row == ("dummy",)
+    assert row == ("sandbox",)
 
 
 def test_git_commit_is_the_only_value_taken_from_the_caller(thai_root: Path) -> None:

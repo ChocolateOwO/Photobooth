@@ -106,7 +106,7 @@ class SqlFrameRepository(FrameRepository):
             report=_report_json(frame.report),
             created_at=frame.created_at,
             updated_at=frame.updated_at,
-            builtin=False,  # built-in rows come only from migration 0004
+            builtin=False,  # built-in rows are installed by migrations
             family=None,
         )
         try:
@@ -143,9 +143,9 @@ class SqlFrameRepository(FrameRepository):
             row = session.get(FrameAssetRow, frame_id)
             if row is None:
                 raise FrameNotFoundError(frame_id)
-            if row.builtin:
-                raise FrameReadOnlyError()
-            row.media_asset_id = media_asset_id  # the previous asset row stays (immutable)
+            row.media_asset_id = media_asset_id
+            # A built-in frame given the admin's own picture is the admin's frame from now on.
+            row.builtin = False  # the previous asset row stays (immutable)
             row.report = _report_json(report)
             row.updated_at = at
         return self._require(frame_id)
@@ -156,8 +156,6 @@ class SqlFrameRepository(FrameRepository):
                 row = session.get(FrameAssetRow, frame_id)
                 if row is None:
                     raise FrameNotFoundError(frame_id)
-                if row.builtin:
-                    raise FrameReadOnlyError()
                 row.name = name
                 row.updated_at = at
         except IntegrityError as exc:

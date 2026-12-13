@@ -32,6 +32,7 @@ function menu(start: FrameMenu['start_screen']): FrameMenu {
     theme: THEME,
     start_screen: start,
     countdown_seconds: 5,
+    footer: { mode: 'none', text: '', image_url: null, height_pct: 10 },
   }
 }
 
@@ -69,7 +70,8 @@ describe('BoothStartPage (the real participant start screen)', () => {
   it('shows the background, the logo, the theme and the Start text, and nothing else', async () => {
     renderBooth(() => json(FULL))
     const screenEl = await screen.findByRole('group', { name: 'Start screen' })
-    expect(screenEl.style.backgroundImage).toContain('/api/booth/start/background?v=def')
+    expect(within(screenEl).getByRole('heading', { name: 'Photobooth' })).toBeInTheDocument()
+    expect(screen.getByTestId('booth-shell').style.backgroundImage).toContain('/api/booth/start/background?v=def')
     expect(screenEl.style.getPropertyValue(tokenVar('primary_bg'))).toBe('#AA2244')
     expect(within(screenEl).getAllByRole('img')).toHaveLength(1)
     expect(within(screenEl).getByRole('img', { name: 'Event logo' })).toHaveAttribute(
@@ -85,10 +87,10 @@ describe('BoothStartPage (the real participant start screen)', () => {
     }
   })
 
-  it('uses the neutral Photobooth mark without a logo and when the logo can not load', async () => {
+  it("uses the client's logo without an event logo and when the logo can not load", async () => {
     renderBooth(() => json(menu({ start_button_text: 'Start', logo_url: null, background_url: null })))
     const screenEl = await screen.findByRole('group', { name: 'Start screen' })
-    expect(within(screenEl).getByRole('img', { name: 'Photobooth' })).toBeInTheDocument()
+    expect(within(screenEl).getByRole('img', { name: 'a Place on earth .' })).toBeInTheDocument()
     expect(screenEl.style.backgroundImage).toBe('')
   })
 
@@ -97,7 +99,7 @@ describe('BoothStartPage (the real participant start screen)', () => {
     const logo = await screen.findByRole('img', { name: 'Event logo' })
     fireEvent.error(logo)
     expect(screen.queryByRole('img', { name: 'Event logo' })).toBeNull()
-    expect(screen.getByRole('img', { name: 'Photobooth' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'a Place on earth .' })).toBeInTheDocument()
   })
 
   it('Start opens the frame selection screen', async () => {
@@ -105,6 +107,27 @@ describe('BoothStartPage (the real participant start screen)', () => {
     await userEvent.click(await screen.findByRole('button', { name: "Let's go" }))
     expect(router.state.location.pathname).toBe('/booth/frames')
     expect(await screen.findByRole('heading', { name: 'Choose your frame' })).toBeInTheDocument()
+  })
+
+  it("shows the client's mark from choosing a frame on", async () => {
+    const withMark = {
+      ...FULL,
+      footer: { mode: 'text' as const, text: 'a Place on earth .', image_url: null, height_pct: 10 },
+    }
+    renderBooth(() => json(withMark))
+    await userEvent.click(await screen.findByRole('button', { name: "Let's go" }))
+    expect(await screen.findByRole('heading', { name: 'Choose your frame' })).toBeInTheDocument()
+    expect(screen.getByTestId('booth-footer')).toHaveTextContent('a Place on earth .')
+  })
+
+  it('shows no client mark on the start page', async () => {
+    const withMark = {
+      ...FULL,
+      footer: { mode: 'text' as const, text: 'a Place on earth .', image_url: null, height_pct: 10 },
+    }
+    renderBooth(() => json(withMark))
+    await screen.findByRole('group', { name: 'Start screen' })
+    expect(screen.queryByTestId('booth-footer')).toBeNull()
   })
 
   it('takes the whole display, exactly as the organizer test does', async () => {

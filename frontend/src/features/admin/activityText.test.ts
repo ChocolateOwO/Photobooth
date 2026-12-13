@@ -60,6 +60,7 @@ describe('activity in plain words', () => {
     expect(endReason('next_guest')).toBe('the next guest started')
     expect(endReason(null)).toBeNull()
     expect(layoutName('print_3x4')).toBe('3×4')
+    expect(layoutName('xmas_santa_peek')).toBe('Christmas Santa Peek')
     expect(layoutName(null)).toBe('—')
   })
 

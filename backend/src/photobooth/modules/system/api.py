@@ -7,12 +7,13 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Response, status
 
 from photobooth.core.web import provide
-from photobooth.modules.system.schemas import HealthResponse, VersionResponse
-from photobooth.modules.system.service import SystemService
+from photobooth.modules.system.schemas import BrandResponse, HealthResponse, VersionResponse
+from photobooth.modules.system.service import BrandService, SystemService
 
 router = APIRouter(prefix="/api", tags=["system"])
 
 Service = Annotated[SystemService, Depends(provide(SystemService))]
+Brands = Annotated[BrandService, Depends(provide(BrandService))]
 
 
 @router.get("/health", response_model=HealthResponse)
@@ -37,3 +38,10 @@ def version(service: Service) -> VersionResponse:
         schema_revision=info.schema_revision,
         git_commit=info.git_commit,
     )
+
+
+@router.get("/brand", response_model=BrandResponse)
+def brand(service: Brands) -> BrandResponse:
+    """The studio's name for the start page and Admin (public, like the page itself)."""
+    current = service.brand()
+    return BrandResponse(name=current.name, tagline=current.tagline)

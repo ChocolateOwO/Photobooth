@@ -211,7 +211,7 @@ export function CapturePage({ camera: given }: CapturePageProps = {}) {
       pending.current = null
     }
     if (!waiting) {
-      if (!view || !view.live()) {
+      if (!view) {
         setProblem({ text: cameraMessage('lost'), kind: 'lost' })
         setPhase('ready')
         return
@@ -285,12 +285,18 @@ export function CapturePage({ camera: given }: CapturePageProps = {}) {
     }, seconds * 1000)
   }, [clearTimers, later, live, next, problem, sendPhoto, session])
 
-  // The next photo starts by itself once the booth is ready for it.
+  // The next photo starts by itself once the booth is ready for it, unless the guest has to
+  // press Start first: before each photo ('tap'), or once ('first'), after which the other
+  // photos follow by themselves. Taking a photo again asks for Start again in 'first', so the
+  // guest is ready for it.
+  const [pressedStart, setPressedStart] = useState(false)
+  const byTap =
+    session?.shot_advance === 'tap' || (session?.shot_advance === 'first' && !pressedStart)
   useEffect(() => {
-    if (phase !== 'ready' || problem || !next || !live) return
+    if (byTap || phase !== 'ready' || problem || !next || !live) return
     const start = window.setTimeout(() => startCountdown(), 400)
     return () => window.clearTimeout(start)
-  }, [live, next, phase, problem, startCountdown])
+  }, [byTap, live, next, phase, problem, startCountdown])
 
   // A camera that stops while the booth waits (unplugged, or refused) stops the countdown too;
   // the number itself is only on screen while a countdown is running.
@@ -298,18 +304,18 @@ export function CapturePage({ camera: given }: CapturePageProps = {}) {
     if (problem) clearTimers()
   }, [clearTimers, problem])
 
-  // The booth watches the camera even between photos, so an unplugged one is noticed at once
-  // instead of leaving the screen counting down towards a picture that can not be taken.
+  // The preview watches for a lost camera between shots. While taking or saving a photo,
+  // that operation owns its error state and the preview cannot interrupt it.
   useEffect(() => {
-    if (!live || problem) return undefined
+    if (!live || problem || !['ready', 'counting', 'between'].includes(phase)) return undefined
     const watch = window.setInterval(() => {
       if (!live.live()) {
         setProblem({ text: cameraMessage('lost'), kind: 'lost' })
-        setPhase((current) => (current === 'complete' ? current : 'ready'))
+        setPhase('ready')
       }
     }, 700)
     return () => window.clearInterval(watch)
-  }, [live, problem])
+  }, [live, phase, problem])
 
   // ---- what the participant can do ---------------------------------------------------------
   const leave = useCallback(
@@ -357,6 +363,7 @@ export function CapturePage({ camera: given }: CapturePageProps = {}) {
       // The version says which state of the visit this answers, so a second tap that arrives
       // after a new photo can not throw that photo away (P67-006).
       const updated = await api.retakeCapture(session.id, shotIndex, session.state_version)
+      setPressedStart(false)
       setSession(updated)
       setPhase('ready')
     } catch {
@@ -406,6 +413,26 @@ export function CapturePage({ camera: given }: CapturePageProps = {}) {
     : undefined
   const canRetakeOne = capturing && session.retake_mode === 'per_photo'
   const canRetakeAll = capturing && session.retake_mode === 'all'
+  // The event counts retakes per photo, or for the whole visit (shared by its photos; retaking
+  // every photo together counts once).
+  const retakenTimes = session.shots.map((shot) => shot.attempt_no - 1)
+  const visitRetakesLeft = Math.max(
+    0,
+    session.retakes_per_photo -
+      (session.retake_mode === 'all'
+        ? Math.max(0, ...retakenTimes)
+        : retakenTimes.reduce((sum, times) => sum + times, 0)),
+  )
+  /** How many more times this photo may be taken again (the event sets the number). */
+  const retakesLeft = (shot: ShotState) =>
+    session.retake_limit === 'total'
+      ? visitRetakesLeft
+      : Math.max(0, session.retakes_per_photo - (shot.attempt_no - 1))
+  const allRetakesLeft = Math.min(...session.shots.map(retakesLeft))
+  // The light stays on from the first photo's countdown until the last photo is taken: it going
+  // out tells the guest the photos are done.
+  const lit = !complete && !problem && (taken > 0 || phase !== 'ready')
+  const waitingForStart = byTap && phase === 'ready' && !problem && !complete && !!live
 
   // The review shows one photo big; until somebody picks another it is the first one taken.
   const withPhoto = session.shots.filter((shot) => photoUrl(shot) !== null)
@@ -424,7 +451,7 @@ export function CapturePage({ camera: given }: CapturePageProps = {}) {
   }
 
   return (
-    <BoothShell>
+    <BoothShell tokens={tokens}>
       <EventScreen tokens={tokens} className={styles.screen} label="Photo session">
         <div className={styles.header}>
           <EventHeading level={1}>
@@ -440,7 +467,12 @@ export function CapturePage({ camera: given }: CapturePageProps = {}) {
         <div className={styles.stage}>
           {/* One photo's shape, as large as this screen allows: the camera while the photos are
               being taken, and the chosen photo itself once they are all there. */}
-          <div className={styles.frame} style={shape} data-testid="photo-frame">
+          <div
+            className={styles.frame}
+            style={shape}
+            data-testid="photo-frame"
+            data-lit={lit ? '' : undefined}
+          >
             {complete && shownUrl && shown ? (
               <button
                 type="button"
@@ -475,8 +507,17 @@ export function CapturePage({ camera: given }: CapturePageProps = {}) {
                 {count > 0 ? count : 'Smile!'}
               </p>
             )}
-            {phase === 'flash' && (
-              <div className={styles.flash} data-testid="flash" aria-hidden="true" />
+            {waitingForStart && (
+              <EventButton
+                variant="primary"
+                className={styles.startShot}
+                onClick={() => {
+                  setPressedStart(true)
+                  startCountdown()
+                }}
+              >
+                {taken === 0 ? 'Start' : `Start photo ${next?.shot_index ?? Math.min(taken + 1, total)}`}
+              </EventButton>
             )}
             {phase === 'sending' && (
               <p className={styles.working} role="status">
@@ -532,23 +573,30 @@ export function CapturePage({ camera: given }: CapturePageProps = {}) {
                 {capturing ? 'Happy with these?' : 'The photos are ready for the next step.'}
               </EventText>
               {canRetakeAll && (
-                <EventButton variant="secondary" disabled={busy} onClick={() => void retake()}>
-                  Take all the photos again
+                <EventButton
+                  variant="secondary"
+                  disabled={busy || allRetakesLeft === 0}
+                  onClick={() => void retake()}
+                >
+                  {allRetakesLeft === 0
+                    ? 'No retakes left'
+                    : `Take all the photos again (${allRetakesLeft} left)`}
                 </EventButton>
               )}
-              {canRetakeOne && (
-                <div className={styles.retakes} role="group" aria-label="Take one photo again">
-                  {session.shots.map((shot) => (
-                    <EventButton
-                      key={shot.shot_index}
-                      variant="secondary"
-                      disabled={busy}
-                      onClick={() => void retake(shot.shot_index)}
-                    >
-                      Photo {shot.shot_index} again
-                    </EventButton>
-                  ))}
-                </div>
+              {canRetakeOne && shown && (
+                <>
+                  <EventText>Tap a photo below to choose which one to retake.</EventText>
+                  <EventButton
+                    variant="secondary"
+                    disabled={busy || retakesLeft(shown) === 0}
+                    onClick={() => void retake(shown.shot_index)}
+                    data-testid="retake-shown"
+                  >
+                    {retakesLeft(shown) === 0
+                      ? `Photo ${shown.shot_index}: no retakes left`
+                      : `Retake photo ${shown.shot_index} (${retakesLeft(shown)} left)`}
+                  </EventButton>
+                </>
               )}
               {capturing ? (
                 <EventButton variant="primary" disabled={busy} onClick={() => void finish()}>

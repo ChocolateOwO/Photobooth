@@ -37,7 +37,7 @@ def _rmtree(path: Path) -> None:
 
 def make_settings(root: Path, **overrides: object) -> AppSettings:
     values: dict[str, object] = {
-        "instance": "dummy",
+        "instance": "sandbox",
         "profile": "test",
         "instance_root": root,
         "kiosk_host": "127.0.0.1",

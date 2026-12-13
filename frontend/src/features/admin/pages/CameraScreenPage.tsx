@@ -5,12 +5,12 @@ import { useAdminApi } from '../../../shared/api/AdminApiContext'
 import styles from './BoothTestPage.module.css'
 
 /**
- * "TV screen": the booth on a TV's browser, photographing with this PC's camera.
+ * Camera and guest devices settings for the participant booth.
  *
  * The organizer picks which of this PC's cameras the TV booth uses (a still of each tells them
  * apart) and shows a six-digit code to type on the TV. Admin itself never opens on the TV.
  */
-export function TvScreenPanel() {
+export function CameraScreenPage() {
   const admin = useAdminApi()
   const [screen, setScreen] = useState<ScreenDetails | null>(null)
   const [cameras, setCameras] = useState<PcCamera[] | null>(null)
@@ -77,12 +77,10 @@ export function TvScreenPanel() {
   const loading = screen === null && problem === null
 
   return (
-    <section className={styles.tv} aria-labelledby="tv-screen-heading">
-      <h2 id="tv-screen-heading" className={styles.subheading}>
-        Guest devices
-      </h2>
+    <section className={styles.page} aria-labelledby="camera-screen-heading">
+      <h1 id="camera-screen-heading" className={styles.heading}>Camera and guest devices</h1>
       <p className={styles.intro}>
-        Guests can use a phone, tablet, computer or TV on the same network. This PC&apos;s camera takes the photos.
+        Choose the camera and photo resolution, or connect a phone, tablet, computer or TV on the same network.
       </p>
 
       {loading && <p className={styles.hint}>Loading…</p>}
@@ -118,6 +116,27 @@ export function TvScreenPanel() {
               ))}
             </select>
           </label>
+          <label className={styles.field}>
+            <span className={styles.label}>Photo resolution</span>
+            <select
+              className={styles.select}
+              value={screen.capture_width ?? 3840}
+              onChange={async (event) => {
+                try {
+                  setScreen(await admin.chooseCaptureWidth(Number(event.target.value)))
+                  setProblem(null)
+                } catch {
+                  setProblem('The photo resolution could not be saved. Try again.')
+                }
+              }}
+            >
+              <option value={1920}>1080p (Full HD)</option>
+              <option value={2048}>2K (2048 px)</option>
+              <option value={2560}>1440p (QHD)</option>
+              <option value={3840}>2160p (4K)</option>
+            </select>
+            <span className={styles.hint}>Applies to the next photo session. Actual size depends on the camera.</span>
+          </label>
           {cameras !== null && cameras.length === 0 && (
             <p className={styles.hint}>No camera answered. Plug one in, then reload this page.</p>
           )}
@@ -142,7 +161,7 @@ export function TvScreenPanel() {
 
           {screen.tv_url && (
             <div className={styles.field}>
-              <span className={styles.label}>Connect a guest device</span>
+              <h2 className={styles.subheading}>Connect a guest device</h2>
               <p className={styles.hint}>
                 On the guest device, open <strong className={styles.address}>{screen.tv_url}</strong> and
                 type the code.

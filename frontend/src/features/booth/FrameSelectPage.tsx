@@ -70,7 +70,7 @@ export function FrameSelectPage() {
   }))
 
   return (
-    <BoothShell>
+    <BoothShell tokens={menu.data.theme}>
       <EventScreen tokens={menu.data.theme} className={styles.screen} label="Frame selection">
         {frames.length === 0 ? (
           <EventMessage kind="info">No frames are available for this event.</EventMessage>

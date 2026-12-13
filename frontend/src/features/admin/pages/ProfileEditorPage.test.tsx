@@ -36,6 +36,8 @@ describe('ProfileEditorPage', () => {
     await userEvent.clear(screen.getByLabelText('Inactivity timeout (seconds)'))
     await userEvent.type(screen.getByLabelText('Inactivity timeout (seconds)'), '300')
     await userEvent.click(screen.getByRole('radio', { name: 'Retake all photos' }))
+    await userEvent.click(screen.getByRole('radio', { name: /^For the whole visit/ }))
+    expect(screen.getByLabelText('Retakes allowed per visit')).toHaveValue(2)
     await userEvent.upload(screen.getByLabelText('Logo image'), png())
     expect(await screen.findByRole('img', { name: 'Logo preview' })).toBeInTheDocument()
     expect(await screen.findByText('640 × 480 px')).toBeInTheDocument()
@@ -67,6 +69,7 @@ describe('ProfileEditorPage', () => {
       mirror: false,
       inactivity_timeout_s: 300,
       retake_mode: 'all',
+      retake_limit: 'total',
       delivery_mode: 'local_link',
       countdown_seconds: 5,
     })
@@ -325,8 +328,8 @@ describe('ProfileEditorPage', () => {
     const wedding = server.seedProfile({ name: 'Wedding', title: 'Big day', subtitle: 'Smile' })
     renderAdmin(`/admin/profiles/${wedding.id}`, { server })
     const start = await screen.findByTestId('start-screen')
-    // No logo configured: the neutral Photobooth mark, never a broken image.
-    expect(within(start).getByRole('img', { name: 'Photobooth' })).toBeInTheDocument()
+    // No logo configured: the client's logo, never a broken image.
+    expect(within(start).getByRole('img', { name: 'a Place on earth .' })).toBeInTheDocument()
     expect(within(start).getAllByRole('button')).toHaveLength(1)
     expect(within(start).getByRole('button')).toHaveTextContent(wedding.settings.start_button_text || 'Start')
     const preview = screen.getByTestId('event-preview')

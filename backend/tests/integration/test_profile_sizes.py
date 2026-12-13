@@ -10,7 +10,14 @@ from photobooth.container import Container
 from photobooth.core.config import AppSettings
 from photobooth.core.migrations import Migrator
 from photobooth.main import KioskAppOptions, create_kiosk_app
-from photobooth.modules.frames.builtin import FAMILIES, LAYOUTS, builtin_frame_id
+from photobooth.modules.frames.builtin import (
+    ANNIVERSARY_FAMILIES,
+    CHRISTMAS_FAMILIES,
+    LAYOUTS,
+    SINGLE_STRIP,
+    builtin_frame_id,
+    builtin_frames,
+)
 from tests.integration.admin_support import login
 from tests.integration.test_frames_api import TEMPLATES, upload
 from tests.unit.test_frame_validator import frame_png
@@ -54,10 +61,14 @@ def test_a_new_profile_offers_every_size_and_so_every_frame_including_later_uplo
     created = kiosk_client.post(PROFILES, json=body(), headers=headers)
     assert created.status_code == 201, created.text
     profile = created.json()
-    assert profile["settings"]["enabled_layouts"] == sorted(LAYOUTS)
+    christmas = (family.id for family in CHRISTMAS_FAMILIES + ANNIVERSARY_FAMILIES)
+    assert profile["settings"]["enabled_layouts"] == sorted((*LAYOUTS, SINGLE_STRIP, *christmas))
     assert profile["settings"]["allow_surprise_me"] is False
     assert activate(kiosk_client, headers, profile).status_code == 200
-    assert len(menu_ids(kiosk_client)) == len(FAMILIES) * len(LAYOUTS)
+    active_families = {family.id for family in CHRISTMAS_FAMILIES}
+    assert set(menu_ids(kiosk_client)) == {
+        frame.id for frame in builtin_frames() if frame.family.id not in active_families
+    }
 
     # An upload made later is offered at once: no profile edit needed.
     _s, mine = upload(kiosk_client, headers, key="strip_2x6", name="Mine")
@@ -79,18 +90,10 @@ def test_participants_get_every_valid_frame_of_the_chosen_sizes_in_a_stable_orde
     assert profile["settings"]["enabled_layouts"] == ["print_3x4", "strip_2x6"]  # catalogue order
     assert activate(kiosk_client, headers, profile).status_code == 200
     ids = menu_ids(kiosk_client)
-    expected = [
-        *(
-            builtin_frame_id(f, "print_3x4")
-            for f in ("celebration_gold", "midnight", "minimal_light")
-        ),
-        *(
-            builtin_frame_id(f, "strip_2x6")
-            for f in ("celebration_gold", "midnight", "minimal_light")
-        ),
-        a["id"],
-        b["id"],
-    ]
+    builtins = sorted(builtin_frames(), key=lambda frame: (frame.template_key, frame.name))
+    prints = [frame.id for frame in builtins if frame.template_key == "print_3x4"]
+    strips = [frame.id for frame in builtins if frame.template_key == "strip_2x6"]
+    expected = [*prints, *strips, a["id"], b["id"]]
     assert ids == expected  # sizes in order; built-in frames first, then names A-Z
     assert other["id"] not in ids  # a size that is switched off offers nothing
     assert kiosk_client.get(MENU).json()["layouts"] == ["print_3x4", "strip_2x6"]
@@ -131,7 +134,7 @@ def test_participants_get_every_valid_frame_of_the_chosen_sizes_in_a_stable_orde
     # Switching a size off removes all its frames; on again brings them back.
     only_prints = put(kiosk_client, headers, profile, enabled_layouts=["print_3x4"])
     assert only_prints.status_code == 200, only_prints.text
-    assert all(frame_id not in menu_ids(kiosk_client) for frame_id in expected[3:])
+    assert menu_ids(kiosk_client) == prints
 
 
 def test_refuses_repeats_unknown_sizes_and_an_edit_without_the_list(
@@ -187,7 +190,9 @@ def test_activation_is_refused_when_no_valid_frame_exists_for_the_sizes(
         for f in kiosk_client.get(FRAMES, headers=headers).json()
         if f["template_key"] == "print_3x4"
     ]
-    assert len(frames) == len(FAMILIES)
+    assert {frame["id"] for frame in frames} == {
+        frame.id for frame in builtin_frames() if frame.template_key == "print_3x4"
+    }
     with container.engine.begin() as conn:
         for frame in frames:
             conn.exec_driver_sql(

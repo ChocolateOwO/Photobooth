@@ -9,6 +9,7 @@ import getpass
 import json
 import logging
 import os
+import secrets
 import sqlite3
 import sys
 from collections.abc import Sequence
@@ -29,11 +30,9 @@ from photobooth.core.screen_gate import ScreenGateMiddleware
 from photobooth.core.sqlite_backup import SqliteBackupService
 from photobooth.core.web import ServiceRegistry
 from photobooth.main import KioskAppOptions, create_delivery_app, create_kiosk_app
-from photobooth.modules.auth.domain import (
-    FACTORY_DEFAULT_PASSWORD,
-    FACTORY_DEFAULT_USERNAME,
-    PasswordPolicyError,
-)
+from photobooth.modules.auth.domain import PasswordPolicyError
+from photobooth.modules.delivery.drive import DRIVE_CONFIG_NAME
+from photobooth.modules.delivery.drive_oauth import connect_drive
 from photobooth.modules.retention.domain import Trigger
 from photobooth.modules.screen.hub import parse_hub_url
 from photobooth.modules.system.repository import SqlAppMetaRepository
@@ -91,7 +90,9 @@ def cmd_serve(args: argparse.Namespace) -> int:
                 KioskAppOptions(
                     max_request_bytes=settings.max_request_bytes,
                     frontend_dist=settings.frontend_dist,
-                    hub_admin_entry=f"{hub_base}/app/photobooth/?enter=admin" if hub_base else None,
+                    hub_admin_entry=(
+                        f"{hub_base}/app/photobooth-apoe/?enter=admin" if hub_base else None
+                    ),
                 ),
             )
             servers = [
@@ -315,6 +316,22 @@ def cmd_init_env(args: argparse.Namespace) -> int:
 
 
 def _read_new_password(args: argparse.Namespace) -> str:
+    if args.use_or_create_password_file is not None:
+        path = Path(args.use_or_create_password_file)
+        try:
+            with path.open("x", encoding="utf-8") as handle:
+                password = secrets.token_urlsafe(24)
+                handle.write(password + "\n")
+        except FileExistsError:
+            try:
+                password = path.read_text(encoding="utf-8-sig").rstrip("\n")
+            except (OSError, UnicodeError) as exc:
+                raise PasswordPolicyError("cannot read the admin password file as UTF-8") from exc
+        except OSError as exc:
+            raise PasswordPolicyError("could not create the admin password file") from exc
+        if "\n" in password:
+            raise PasswordPolicyError("the admin password file must contain one password line")
+        return password
     if args.password_stdin:
         # Windows PowerShell pipes text with a UTF-8 BOM; it is never part of the password.
         return sys.stdin.readline().rstrip("\r\n").removeprefix("﻿")
@@ -336,16 +353,11 @@ def cmd_admin_set_password(args: argparse.Namespace) -> int:
         try:
             guard.check_database(container.app_meta)
             try:
-                if args.factory_default:
-                    user = container.auth_service.set_password(
-                        FACTORY_DEFAULT_USERNAME,
-                        FACTORY_DEFAULT_PASSWORD,
-                        min_length=len(FACTORY_DEFAULT_PASSWORD),
-                    )
-                else:
-                    user = container.auth_service.set_password(
-                        args.username, _read_new_password(args)
-                    )
+                user = container.auth_service.set_password(
+                    args.username,
+                    _read_new_password(args),
+                    keep_if_unchanged=args.use_or_create_password_file is not None,
+                )
             except PasswordPolicyError as exc:
                 print(f"photobooth: {exc}", file=sys.stderr)
                 return 2
@@ -358,7 +370,15 @@ def cmd_admin_set_password(args: argparse.Namespace) -> int:
 def cmd_export_openapi(args: argparse.Namespace) -> int:
     app = create_kiosk_app(ServiceRegistry(), KioskAppOptions())
     text = json.dumps(app.openapi(), indent=2, sort_keys=True, ensure_ascii=False) + "\n"
-    Path(args.output).write_text(text, encoding="utf-8", newline="\n")
+    Path(args.output).write_text(text, encoding="utf-8")
+    return 0
+
+
+def cmd_connect_drive(args: argparse.Namespace) -> int:
+    settings, _guard = _load(args)
+    with InstanceLock(settings.lock_path):
+        url = connect_drive(Path(args.client), settings.config_dir / DRIVE_CONFIG_NAME, args.folder)
+    print(f"Google Drive is connected. Studio folder: {url}")
     return 0
 
 
@@ -386,18 +406,19 @@ def build_parser() -> argparse.ArgumentParser:
     with_env("backup", "online backup + verification").set_defaults(func=cmd_backup)
     pw = with_env("admin-set-password", "create the admin user or change its password")
     pw.add_argument("--username", default="admin")
-    pw.add_argument(
+    password_input = pw.add_mutually_exclusive_group()
+    password_input.add_argument(
         "--password-stdin", action="store_true", help="read the password from the first stdin line"
     )
-    pw.add_argument(
-        "--factory-default",
-        action="store_true",
-        help="set the factory login admin / admin123 (change it after the first sign-in)",
+    password_input.add_argument(
+        "--use-or-create-password-file",
+        metavar="FILE",
+        help="use a local password file, generating a password if the file is missing",
     )
     pw.set_defaults(func=cmd_admin_set_password)
 
     init = sub.add_parser("init-env", help="write an instance env file")
-    init.add_argument("--instance", required=True, choices=["dummy", "main"])
+    init.add_argument("--instance", required=True, choices=["sandbox", "main"])
     init.add_argument("--profile", required=True, choices=["dev", "e2e", "test", "prod"])
     init.add_argument("--instance-root", required=True)
     init.add_argument("--output", required=True)
@@ -408,6 +429,11 @@ def build_parser() -> argparse.ArgumentParser:
     init.add_argument("--frontend-dist")
     init.add_argument("--force", action="store_true")
     init.set_defaults(func=cmd_init_env)
+
+    drive = with_env("connect-drive", "connect a Google Drive account for guest QR delivery")
+    drive.add_argument("--client", required=True, help="path to the Google Desktop OAuth JSON")
+    drive.add_argument("--folder", default="", help="existing Google Drive folder link to select")
+    drive.set_defaults(func=cmd_connect_drive)
 
     oa = sub.add_parser("export-openapi", help="write the kiosk OpenAPI document")
     oa.add_argument("--output", required=True)

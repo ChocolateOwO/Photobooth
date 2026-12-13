@@ -4,9 +4,11 @@ import { AdminAuthProvider } from '../features/admin/api/AdminAuthProvider'
 import { ActivityPage } from '../features/admin/pages/ActivityPage'
 import { AdminGate } from '../features/admin/pages/AdminGate'
 import { BoothTestPage } from '../features/admin/pages/BoothTestPage'
+import { CameraScreenPage } from '../features/admin/pages/CameraScreenPage'
 import { FrameManagerPage } from '../features/admin/pages/FrameManagerPage'
 import { HistoryPage } from '../features/admin/pages/HistoryPage'
 import { ProfileEditorPage } from '../features/admin/pages/ProfileEditorPage'
+import { OverviewPage } from '../features/admin/pages/OverviewPage'
 import { ProfileListPage } from '../features/admin/pages/ProfileListPage'
 import { RetentionPage } from '../features/admin/pages/RetentionPage'
 import { StatisticsPage } from '../features/admin/pages/StatisticsPage'
@@ -33,6 +35,7 @@ export const routes = [
     ),
     children: [
       { index: true, element: <ProfileListPage /> },
+      { path: 'overview', element: <OverviewPage /> },
       { path: 'profiles/new', element: <ProfileEditorPage /> },
       { path: 'profiles/:profileId', element: <ProfileEditorPage /> },
       { path: 'frames', element: <FrameManagerPage /> },
@@ -40,6 +43,7 @@ export const routes = [
       { path: 'history', element: <HistoryPage /> },
       { path: 'statistics', element: <StatisticsPage /> },
       { path: 'activity', element: <ActivityPage /> },
+      { path: 'camera', element: <CameraScreenPage /> },
       { path: 'retention', element: <RetentionPage /> },
       { path: 'system', element: <SystemPage /> },
     ],

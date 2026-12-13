@@ -11,7 +11,16 @@ import {
 import type { DecorateOutput, DecorationFilter, StickerOffer } from '../../shared/api/client'
 import { matrixValues } from './colorMatrix'
 import type { PlacedSticker } from './decorationEditor'
-import { follow, handleSpots, resizeFrom, type HandleKind, type Point } from './stickerGesture'
+import { ROTATE_STEP } from './decorationEditor'
+import {
+  follow,
+  HANDLE_ORDER,
+  handleSpots,
+  resizeFrom,
+  rotateFrom,
+  type HandleKind,
+  type Point,
+} from './stickerGesture'
 import styles from './DecoratedPhoto.module.css'
 
 /**
@@ -24,7 +33,7 @@ import styles from './DecoratedPhoto.module.css'
  * matches the 300-DPI result at any screen size.
  *
  * The chosen sticker carries its own controls while the guest decorates: a compact outline and
- * three round handles on its corners (Move, Resize, Remove), the same size on screen whatever size
+ * four round handles on its corners (Move, Rotate, Resize, Remove), the same size on screen whatever size
  * the photo is shown at, and kept on the photo near its edges. They belong to the screen only:
  * they are never drawn while the decoration is frozen for confirmation, never on a picture-only
  * photo, and never sent to the server (the server renders from the decoration's numbers alone).
@@ -35,6 +44,7 @@ export const HANDLE_RADIUS_PX = 24
 
 const HANDLE_LABELS: Record<HandleKind, string> = {
   move: 'Move sticker',
+  rotate: 'Rotate sticker',
   resize: 'Resize sticker',
   remove: 'Remove sticker',
 }
@@ -46,6 +56,8 @@ const HANDLE_ICONS: Record<HandleKind, string> = {
     'M-0.55 -0.25 L-0.8 0 L-0.55 0.25 M0.55 -0.25 L0.8 0 L0.55 0.25',
   resize: 'M-0.6 0.6 L0.6 -0.6 M0.1 -0.6 L0.6 -0.6 L0.6 -0.1 M-0.6 0.1 L-0.6 0.6 L-0.1 0.6',
   remove: 'M-0.5 -0.5 L0.5 0.5 M0.5 -0.5 L-0.5 0.5',
+  // A circular arrow: most of a circle, with its head at the top.
+  rotate: 'M0.15 -0.6 A0.6 0.6 0 1 1 -0.55 -0.25 M0.15 -0.6 L-0.2 -0.85 M0.15 -0.6 L-0.15 -0.3',
 }
 
 interface DecoratedPhotoProps {
@@ -66,17 +78,19 @@ interface DecoratedPhotoProps {
   onMoveEnd?: () => void
   /** The Remove handle: the chosen sticker goes (one undo step). */
   onRemove?: () => void
+  /** The Rotate handle from the keyboard: turn the chosen sticker (one undo step). */
+  onRotate?: (degrees: number) => void
 }
 
 interface Gesture {
-  /** drag moves (one finger) or pinches (two); esize scales about the sticker's centre. */
-  mode: 'drag' | 'resize'
+  /** drag moves (one finger) or pinches (two); resize scales and rotate turns it about its centre. */
+  mode: 'drag' | 'resize' | 'rotate'
   /** Where the sticker was when the current fingers came down, and where it is now. */
   sticker: PlacedSticker
   latest: PlacedSticker
   pointers: Map<number, Point>
   from: Point[]
-  /** The sticker's centre in photo pixels (for esize). */
+  /** The sticker's centre in photo pixels (for resize and rotate). */
   centre: Point
 }
 
@@ -95,6 +109,7 @@ export function DecoratedPhoto({
   onMove,
   onMoveEnd,
   onRemove,
+  onRotate,
 }: DecoratedPhotoProps) {
   const id = useId().replaceAll(':', '')
   const svgRef = useRef<SVGSVGElement>(null)
@@ -110,7 +125,9 @@ export function DecoratedPhoto({
     const svg = svgRef.current
     if (!svg) return undefined
     const measure = () => {
-      const shown = svg.getBoundingClientRect().width
+      // The width as laid out (CSS pixels): on a screen the booth enlarges (a 4K display), the
+      // handles grow with everything else instead of staying at their full HD size.
+      const shown = svg.clientWidth || svg.getBoundingClientRect().width
       setUnit(shown > 0 ? W / shown : 1)
     }
     measure()
@@ -133,8 +150,8 @@ export function DecoratedPhoto({
     event.stopPropagation()
     event.preventDefault()
     const current = gesture.current
-    // A resize belongs to the one pointer on its handle: another finger meanwhile is ignored.
-    if (current?.mode === 'resize') return
+    // A resize or a turn belongs to the one pointer on its handle: another finger is ignored.
+    if (current && current.mode !== 'drag') return
     svgRef.current?.setPointerCapture?.(event.pointerId)
     if (current && current.sticker.id === sticker.id && current.pointers.size === 1) {
       // A second finger joins: the gesture goes on from here with both fingers.
@@ -156,7 +173,7 @@ export function DecoratedPhoto({
     }
   }
 
-  function beginResize(event: ReactPointerEvent, sticker: PlacedSticker) {
+  function beginHandle(event: ReactPointerEvent, sticker: PlacedSticker, mode: 'resize' | 'rotate') {
     if (!interactive) return
     event.stopPropagation()
     event.preventDefault()
@@ -164,7 +181,7 @@ export function DecoratedPhoto({
     svgRef.current?.setPointerCapture?.(event.pointerId)
     const at = toPhoto(event)
     gesture.current = {
-      mode: 'resize',
+      mode,
       sticker,
       latest: sticker,
       pointers: new Map([[event.pointerId, at]]),
@@ -186,9 +203,10 @@ export function DecoratedPhoto({
     if (!current || !current.pointers.has(event.pointerId)) return
     const at = toPhoto(event)
     current.pointers.set(event.pointerId, at)
-    if (current.mode === 'resize') {
+    if (current.mode !== 'drag') {
       const from = current.from[0]
-      current.latest = from ? resizeFrom(current.sticker, current.centre, from, at) : current.sticker
+      const turnOrScale = current.mode === 'rotate' ? rotateFrom : resizeFrom
+      current.latest = from ? turnOrScale(current.sticker, current.centre, from, at) : current.sticker
     } else {
       const to = [...current.pointers.values()]
       current.latest = follow(current.sticker, current.from, to, { width: W, height: H })
@@ -311,11 +329,11 @@ export function DecoratedPhoto({
       })}
       {chosen && spots && (
         <g data-testid="sticker-handles">
-          {(['move', 'resize', 'remove'] as const).map((kind) => (
+          {HANDLE_ORDER.map((kind) => (
             <g
               key={kind}
               role="button"
-              tabIndex={kind === 'remove' ? 0 : -1}
+              tabIndex={kind === 'remove' || kind === 'rotate' ? 0 : -1}
               aria-label={HANDLE_LABELS[kind]}
               data-handle={kind}
               className={styles.handle}
@@ -323,16 +341,26 @@ export function DecoratedPhoto({
               onPointerDown={
                 kind === 'move'
                   ? (event) => begin(event, chosen)
-                  : kind === 'resize'
-                    ? (event) => beginResize(event, chosen)
-                    : (event) => remove(event)
+                  : kind === 'remove'
+                    ? (event) => remove(event)
+                    : (event) => beginHandle(event, chosen, kind)
               }
               onKeyDown={
                 kind === 'remove'
                   ? (event) => {
                       if (['Enter', ' ', 'Delete', 'Backspace'].includes(event.key)) remove(event)
                     }
-                  : undefined
+                  : kind === 'rotate'
+                    ? (event) => {
+                        // Enter, Space or an arrow turns the sticker a step at a time.
+                        const left = ['ArrowLeft', 'ArrowUp'].includes(event.key)
+                        const right = ['Enter', ' ', 'ArrowRight', 'ArrowDown'].includes(event.key)
+                        if (!interactive || (!left && !right)) return
+                        event.preventDefault()
+                        event.stopPropagation()
+                        onRotate?.(left ? -ROTATE_STEP : ROTATE_STEP)
+                      }
+                    : undefined
               }
             >
               <circle r={radius} className={styles.handleDisc} vectorEffect="non-scaling-stroke" />

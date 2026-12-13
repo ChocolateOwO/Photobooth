@@ -183,6 +183,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/brand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Brand
+         * @description Rename the studio on the start page and in Admin.
+         */
+        put: operations["change_brand_api_admin_brand_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/drive": {
         parameters: {
             query?: never;
@@ -972,6 +992,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/booth/sessions/{session_id}/animation.gif": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Animation */
+        get: operations["animation_api_booth_sessions__session_id__animation_gif_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/booth/sessions/{session_id}/captures": {
         parameters: {
             query?: never;
@@ -1214,6 +1251,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Brand
+         * @description The studio's name for the start page and Admin (public, like the page itself).
+         */
+        get: operations["brand_api_brand_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -1444,6 +1501,11 @@ export interface components {
         BoothSessionResponse: {
             /** Countdown Seconds */
             countdown_seconds: number;
+            /**
+             * Decorate Seconds
+             * @description Seconds the guest has to decorate
+             */
+            decorate_seconds: number;
             /** Expected Captures */
             expected_captures: number;
             /** Frame Id */
@@ -1466,8 +1528,23 @@ export interface components {
              * @description The finished photos, once they are made.
              */
             outputs?: components["schemas"]["OutputResponse"][];
+            /**
+             * Retake Limit
+             * @description per_photo: retakes_per_photo for each photo; total: retakes_per_photo for the whole visit, shared by its photos
+             */
+            retake_limit: string;
             /** Retake Mode */
             retake_mode: string;
+            /**
+             * Retakes Per Photo
+             * @description How many retakes the guest has: per photo, or for the whole visit
+             */
+            retakes_per_photo: number;
+            /**
+             * Shot Advance
+             * @description auto: photos start by themselves; tap: guest presses Start before each; first: guest presses Start once, then the others start by themselves
+             */
+            shot_advance: string;
             /** Shots */
             shots: components["schemas"]["ShotResponse"][];
             /** State */
@@ -1479,13 +1556,34 @@ export interface components {
             /** Template Key */
             template_key: string | null;
         };
+        /** BrandBody */
+        BrandBody: {
+            /** Name */
+            name: string;
+            /**
+             * Tagline
+             * @default
+             */
+            tagline: string;
+        };
+        /** BrandResponse */
+        BrandResponse: {
+            /** Name */
+            name: string;
+            /** Tagline */
+            tagline: string;
+        };
         /** CameraChoice */
         CameraChoice: {
+            /** Capture Width */
+            capture_width?: (1920 | 2048 | 2560 | 3840) | null;
             /** Index */
             index?: number | null;
         };
         /** CameraSourceResponse */
         CameraSourceResponse: {
+            /** Capture Width */
+            capture_width: number;
             /** Hub */
             hub: boolean;
         };
@@ -1574,11 +1672,8 @@ export interface components {
          * @description The take-home link. Shown on the booth screen only; it is the guest's key to the photos.
          */
         DeliveryLinkResponse: {
-            /**
-             * Expires At
-             * Format: date-time
-             */
-            expires_at: string;
+            /** Expires At */
+            expires_at: string | null;
             /**
              * Qr Svg
              * @description The link as a QR code (SVG, dark on light).
@@ -1739,6 +1834,34 @@ export interface components {
              */
             matrix: number[];
         };
+        /**
+         * FooterMode
+         * @enum {string}
+         */
+        FooterMode: "text" | "image" | "none";
+        /**
+         * FooterResponse
+         * @description The client's mark in the band at the bottom of the booth screens.
+         */
+        FooterResponse: {
+            /**
+             * Height Pct
+             * @description Height of the mark as a share of the screen height
+             */
+            height_pct: number;
+            /**
+             * Image Url
+             * @description The uploaded mark when mode is image
+             */
+            image_url: string | null;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "text" | "image" | "none";
+            /** Text */
+            text: string;
+        };
         /** FrameMenuResponse */
         FrameMenuResponse: {
             /** Allow Surprise Me */
@@ -1748,6 +1871,7 @@ export interface components {
              * @description Seconds counted down before each photo
              */
             countdown_seconds: number;
+            footer: components["schemas"]["FooterResponse"];
             /**
              * Frames
              * @description Offered frames in a stable order
@@ -2140,6 +2264,12 @@ export interface components {
              * @default 5
              */
             countdown_seconds: number;
+            /**
+             * Decorate Seconds
+             * @description Seconds a guest has to decorate before the booth moves on
+             * @default 300
+             */
+            decorate_seconds: number;
             /** @default local_link */
             delivery_mode: components["schemas"]["DeliveryMode"];
             /**
@@ -2147,6 +2277,32 @@ export interface components {
              * @description Photo sizes (layout keys) participants may use; every valid frame of these sizes is offered. Omit when creating a profile to offer every size.
              */
             enabled_layouts?: string[] | null;
+            /**
+             * Footer Height Pct
+             * @description Height of the bottom mark as a share of the screen height (%)
+             * @default 10
+             */
+            footer_height_pct: number;
+            /**
+             * Footer Logo Asset Id
+             * @description An uploaded logo shown in the bottom band (footer_mode image)
+             */
+            footer_logo_asset_id?: string | null;
+            /**
+             * @description The bottom band of the booth: the client's words, its picture, or nothing
+             * @default text
+             */
+            footer_mode: components["schemas"]["FooterMode"];
+            /**
+             * Footer Text
+             * @default a Place on earth .
+             */
+            footer_text: string;
+            /**
+             * Hidden Frames
+             * @description Frames of the chosen photo sizes this event does not show
+             */
+            hidden_frames?: string[];
             /**
              * Inactivity Timeout S
              * @default 120
@@ -2161,13 +2317,29 @@ export interface components {
             mirror: boolean;
             /** Name */
             name: string;
+            /**
+             * @description per_photo: each photo may be taken again retakes_per_photo times; total: retakes_per_photo retakes for the whole visit, shared by its photos
+             * @default per_photo
+             */
+            retake_limit: components["schemas"]["RetakeLimit"];
             /** @default per_photo */
             retake_mode: components["schemas"]["RetakeMode"];
+            /**
+             * Retakes Per Photo
+             * @description How many retakes a guest has: per photo, or for the whole visit (see retake_limit)
+             * @default 2
+             */
+            retakes_per_photo: number;
             /**
              * Retention Policy Id
              * @description The retention policy its visits keep (frozen in each visit when it starts). Omit: a new profile takes the default policy, an edit keeps its own.
              */
             retention_policy_id?: string | null;
+            /**
+             * @description auto: each photo's countdown starts by itself; tap: the guest presses Start before each photo; first: the guest presses Start once, then the others start by themselves
+             * @default first
+             */
+            shot_advance: components["schemas"]["ShotAdvance"];
             /**
              * Start Button Text
              * @default Start
@@ -2206,10 +2378,42 @@ export interface components {
              * @default 5
              */
             countdown_seconds: number;
+            /**
+             * Decorate Seconds
+             * @description Seconds a guest has to decorate before the booth moves on
+             * @default 300
+             */
+            decorate_seconds: number;
             /** @default local_link */
             delivery_mode: components["schemas"]["DeliveryMode"];
             /** Enabled Layouts */
             enabled_layouts: string[];
+            /**
+             * Footer Height Pct
+             * @description Height of the bottom mark as a share of the screen height (%)
+             * @default 10
+             */
+            footer_height_pct: number;
+            /**
+             * Footer Logo Asset Id
+             * @description An uploaded logo shown in the bottom band (footer_mode image)
+             */
+            footer_logo_asset_id?: string | null;
+            /**
+             * @description The bottom band of the booth: the client's words, its picture, or nothing
+             * @default text
+             */
+            footer_mode: components["schemas"]["FooterMode"];
+            /**
+             * Footer Text
+             * @default a Place on earth .
+             */
+            footer_text: string;
+            /**
+             * Hidden Frames
+             * @description Frames of the chosen photo sizes this event does not show
+             */
+            hidden_frames?: string[];
             /**
              * Inactivity Timeout S
              * @default 120
@@ -2224,10 +2428,26 @@ export interface components {
             mirror: boolean;
             /** Name */
             name: string;
+            /**
+             * @description per_photo: each photo may be taken again retakes_per_photo times; total: retakes_per_photo retakes for the whole visit, shared by its photos
+             * @default per_photo
+             */
+            retake_limit: components["schemas"]["RetakeLimit"];
             /** @default per_photo */
             retake_mode: components["schemas"]["RetakeMode"];
+            /**
+             * Retakes Per Photo
+             * @description How many retakes a guest has: per photo, or for the whole visit (see retake_limit)
+             * @default 2
+             */
+            retakes_per_photo: number;
             /** Retention Policy Id */
             retention_policy_id?: string | null;
+            /**
+             * @description auto: each photo's countdown starts by itself; tap: the guest presses Start before each photo; first: the guest presses Start once, then the others start by themselves
+             * @default first
+             */
+            shot_advance: components["schemas"]["ShotAdvance"];
             /**
              * Start Button Text
              * @default Start
@@ -2262,6 +2482,12 @@ export interface components {
              * @default 5
              */
             countdown_seconds: number;
+            /**
+             * Decorate Seconds
+             * @description Seconds a guest has to decorate before the booth moves on
+             * @default 300
+             */
+            decorate_seconds: number;
             /** @default local_link */
             delivery_mode: components["schemas"]["DeliveryMode"];
             /**
@@ -2269,6 +2495,32 @@ export interface components {
              * @description Photo sizes (layout keys) participants may use
              */
             enabled_layouts: string[];
+            /**
+             * Footer Height Pct
+             * @description Height of the bottom mark as a share of the screen height (%)
+             * @default 10
+             */
+            footer_height_pct: number;
+            /**
+             * Footer Logo Asset Id
+             * @description An uploaded logo shown in the bottom band (footer_mode image)
+             */
+            footer_logo_asset_id?: string | null;
+            /**
+             * @description The bottom band of the booth: the client's words, its picture, or nothing
+             * @default text
+             */
+            footer_mode: components["schemas"]["FooterMode"];
+            /**
+             * Footer Text
+             * @default a Place on earth .
+             */
+            footer_text: string;
+            /**
+             * Hidden Frames
+             * @description Frames of the chosen photo sizes this event does not show
+             */
+            hidden_frames?: string[];
             /**
              * Inactivity Timeout S
              * @default 120
@@ -2283,8 +2535,19 @@ export interface components {
             mirror: boolean;
             /** Name */
             name: string;
+            /**
+             * @description per_photo: each photo may be taken again retakes_per_photo times; total: retakes_per_photo retakes for the whole visit, shared by its photos
+             * @default per_photo
+             */
+            retake_limit: components["schemas"]["RetakeLimit"];
             /** @default per_photo */
             retake_mode: components["schemas"]["RetakeMode"];
+            /**
+             * Retakes Per Photo
+             * @description How many retakes a guest has: per photo, or for the whole visit (see retake_limit)
+             * @default 2
+             */
+            retakes_per_photo: number;
             /**
              * Retention Policy Id
              * @description The retention policy its visits keep (frozen in each visit when it starts). Omit: a new profile takes the default policy, an edit keeps its own.
@@ -2295,6 +2558,11 @@ export interface components {
              * @description Revision the edit was based on (optimistic lock)
              */
             revision: number;
+            /**
+             * @description auto: each photo's countdown starts by itself; tap: the guest presses Start before each photo; first: the guest presses Start once, then the others start by themselves
+             * @default first
+             */
+            shot_advance: components["schemas"]["ShotAdvance"];
             /**
              * Start Button Text
              * @default Start
@@ -2366,6 +2634,12 @@ export interface components {
              */
             state_version?: number | null;
         };
+        /**
+         * RetakeLimit
+         * @description What the retake number counts.
+         * @enum {string}
+         */
+        RetakeLimit: "per_photo" | "total";
         /**
          * RetakeMode
          * @enum {string}
@@ -2502,6 +2776,8 @@ export interface components {
         ScreenResponse: {
             /** Camera Index */
             camera_index: number | null;
+            /** Capture Width */
+            capture_width: number;
             /** Tv Url */
             tv_url: string | null;
         };
@@ -2514,6 +2790,12 @@ export interface components {
             /** Username */
             username: string;
         };
+        /**
+         * ShotAdvance
+         * @description How the next photo of a session starts.
+         * @enum {string}
+         */
+        ShotAdvance: "auto" | "tap" | "first";
         /** ShotResponse */
         ShotResponse: {
             /** Attempt No */
@@ -3220,6 +3502,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BoothSessionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_brand_api_admin_brand_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrandBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandResponse"];
                 };
             };
             /** @description Validation Error */
@@ -4886,6 +5201,37 @@ export interface operations {
             };
         };
     };
+    animation_api_booth_sessions__session_id__animation_gif_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/gif": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     add_capture_api_booth_sessions__session_id__captures_post: {
         parameters: {
             query?: never;
@@ -5266,7 +5612,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "logo" | "background";
+                kind: "logo" | "background" | "footer";
             };
             cookie?: never;
         };
@@ -5289,6 +5635,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    brand_api_brand_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandResponse"];
                 };
             };
         };

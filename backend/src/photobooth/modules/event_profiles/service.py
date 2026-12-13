@@ -86,6 +86,10 @@ class EventProfileService:
             normalized.logo_asset_id, "logo"
         ):
             problems.append("logo_asset_id does not refer to an uploaded logo")
+        if normalized.footer_logo_asset_id is not None and not self._assets.exists(
+            normalized.footer_logo_asset_id, "logo"
+        ):
+            problems.append("footer_logo_asset_id does not refer to an uploaded logo")
         if normalized.background_asset_id is not None and not self._assets.exists(
             normalized.background_asset_id, "background"
         ):
@@ -190,7 +194,12 @@ class EventProfileService:
         if not profile.deleted:
             if not profile.settings.enabled_layouts:
                 raise ProfileConflictError(NO_SIZES_FOR_ACTIVE)
-            if self._frames.valid_frame_count(profile.settings.enabled_layouts) == 0:
+            if (
+                self._frames.valid_frame_count(
+                    profile.settings.enabled_layouts, profile.settings.hidden_frames
+                )
+                == 0
+            ):
                 raise ProfileConflictError(NO_FRAMES_FOR_ACTIVE)
         return self._repository.activate(profile_id, self._clock())
 

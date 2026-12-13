@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from photobooth.core.errors import PhotoboothError
 from photobooth.modules.system.domain import (
     AppMetaRepository,
+    Brand,
     ComponentState,
     HealthReport,
     InstanceFacts,
@@ -76,3 +77,35 @@ class SystemDetailsService:
             health=self._system.health(),
             facts=self._facts.facts(),
         )
+
+
+class BrandError(PhotoboothError):
+    """The studio name can not be saved as given."""
+
+
+class BrandService:
+    """The studio's own name: editable in Admin, read by every screen."""
+
+    NAME_KEY = "brand.name"
+    TAGLINE_KEY = "brand.tagline"
+
+    def __init__(self, repository: AppMetaRepository) -> None:
+        self._repository = repository
+
+    def brand(self) -> Brand:
+        default = Brand()
+        name = self._repository.get(self.NAME_KEY)
+        tagline = self._repository.get(self.TAGLINE_KEY)
+        return Brand(
+            name=default.name if name is None else name,
+            tagline=default.tagline if tagline is None else tagline,
+        )
+
+    def change(self, name: str, tagline: str) -> Brand:
+        brand = Brand(name=name.strip(), tagline=tagline.strip())
+        problems = brand.problems()
+        if problems:
+            raise BrandError(" ".join(problems))
+        self._repository.put(self.NAME_KEY, brand.name)
+        self._repository.put(self.TAGLINE_KEY, brand.tagline)
+        return brand

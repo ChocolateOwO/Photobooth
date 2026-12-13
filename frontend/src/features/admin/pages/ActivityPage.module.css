@@ -40,7 +40,7 @@
   gap: 12px;
   padding: 10px 16px;
   font-size: 15px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--pb-color-border);
 }
 
 .row:last-child {

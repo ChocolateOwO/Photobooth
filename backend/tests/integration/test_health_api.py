@@ -9,7 +9,7 @@ from photobooth.main import KioskAppOptions, create_kiosk_app
 def test_health_contract(kiosk_client: TestClient) -> None:
     response = kiosk_client.get("/api/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "instance": "dummy", "database": "ok"}
+    assert response.json() == {"status": "ok", "instance": "sandbox", "database": "ok"}
 
 
 def test_version_contract(kiosk_client: TestClient) -> None:
@@ -19,8 +19,8 @@ def test_version_contract(kiosk_client: TestClient) -> None:
     assert set(body) == {"app_version", "api_version", "instance", "schema_revision", "git_commit"}
     assert body["app_version"] == "0.1.0"
     assert body["api_version"] == 1
-    assert body["instance"] == "dummy"
-    assert body["schema_revision"] == "0012_policy_per_event"
+    assert body["instance"] == "sandbox"
+    assert body["schema_revision"] == "0020_retake_limit"
 
 
 def test_health_reports_database_error(container: Container) -> None:
@@ -42,6 +42,7 @@ def test_openapi_lists_only_expected_public_paths(kiosk_client: TestClient) -> N
     paths = set(kiosk_client.get("/api/openapi.json").json()["paths"])
     assert paths == {
         "/api/health",
+        "/api/brand",
         "/api/version",
         "/api/kiosk/status",
         "/kiosk/pairing-code/rotate",
@@ -69,6 +70,10 @@ def test_openapi_lists_only_expected_public_paths(kiosk_client: TestClient) -> N
         "/api/admin/frames/{frame_id}/replace",
         "/api/admin/frames/{frame_id}/name",
         "/api/admin/themes",
+        "/api/admin/drive",
+        "/api/admin/drive/connect",
+        "/api/admin/drive/disconnect",
+        "/api/admin/drive/events/{event_id}",
         "/api/admin/themes/extract",
         "/api/admin/themes/main-colours",
         "/api/booth/frames",
@@ -89,6 +94,7 @@ def test_openapi_lists_only_expected_public_paths(kiosk_client: TestClient) -> N
         "/api/booth/sessions/{session_id}/render",
         "/api/booth/sessions/{session_id}/outputs/{output_id}.jpg",
         "/api/booth/sessions/{session_id}/delivery",
+        "/api/booth/sessions/{session_id}/animation.gif",
         "/api/booth/sessions/{session_id}/decorate",
         "/api/booth/sessions/{session_id}/frame.png",
         "/api/booth/decorations",
@@ -105,6 +111,7 @@ def test_openapi_lists_only_expected_public_paths(kiosk_client: TestClient) -> N
         "/api/admin/retention/runs",
         "/api/admin/retention/events/{profile_id}/remove",
         "/api/admin/system",
+        "/api/admin/brand",
         "/api/booth/camera/frame.jpg",
         "/api/booth/camera/source",
         "/api/admin/screen",

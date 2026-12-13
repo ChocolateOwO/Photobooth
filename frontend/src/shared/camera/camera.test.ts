@@ -8,7 +8,6 @@ import {
   TestCamera,
   cameraMessage,
   chooseCamera,
-  HubAwareBrowserCamera,
   rememberCamera,
   rememberedCamera,
 } from './camera'
@@ -59,6 +58,30 @@ describe('the booth camera', () => {
       throw new TypeError('network')
     })
     await expect(new PcCamera(fetcher).open()).rejects.toMatchObject({ problem: 'lost' })
+  })
+
+  it('retries a temporary failure fetching the full photo at the shutter', async () => {
+    const bitmap = { width: 1920, height: 1080, close: vi.fn() } as unknown as ImageBitmap
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => bitmap))
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage: vi.fn(),
+    } as unknown as CanvasRenderingContext2D)
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((callback) => {
+      callback(new Blob(['full photo'], { type: 'image/jpeg' }))
+    })
+    let attempts = 0
+    const camera = new PcCamera(async (path) => {
+      if (!path.includes('?') && ++attempts === 1) return new Response(null, { status: 503 })
+      return new Response(new Blob(['jpeg']))
+    })
+    const view = await camera.open()
+    try {
+      expect((await view.photo()).type).toBe('image/jpeg')
+      expect(attempts).toBe(2)
+    } finally {
+      view.stop()
+      vi.unstubAllGlobals()
+    }
   })
 
   it("is always the machine's own camera; the drawn one can not be asked for", () => {
@@ -148,46 +171,5 @@ describe('the booth camera', () => {
     view.stop()
     expect(view.live()).toBe(false)
     await expect(view.photo()).rejects.toMatchObject({ problem: 'lost' })
-  })
-})
-
-describe('the booth PC and a camera the Mice Hub shares', () => {
-  const answer = (body: unknown, status = 200) => async () =>
-    new Response(JSON.stringify(body), { status })
-
-  it('is still a browser camera when nothing is shared', () => {
-    expect(chooseCamera('127.0.0.1')).toBeInstanceOf(BrowserCamera)
-    expect(chooseCamera('127.0.0.1')).toBeInstanceOf(HubAwareBrowserCamera)
-    expect(chooseCamera('127.0.0.1').kind).toBe('browser')
-  })
-
-  it('takes the pictures from the booth server when a Hub camera is chosen', async () => {
-    const fetcher = vi.fn(async (path: string) =>
-      path === '/api/booth/camera/source'
-        ? new Response(JSON.stringify({ hub: true }))
-        : new Response(null, { status: 503 }),
-    )
-    await expect(new HubAwareBrowserCamera(fetcher).open()).rejects.toMatchObject({
-      problem: 'missing',
-    })
-    expect(fetcher).toHaveBeenCalledWith('/api/booth/camera/frame.jpg?preview=true')
-  })
-
-  it.each([
-    ['not a Hub camera', answer({ hub: false })],
-    ['an odd answer', answer({ hub: 'yes' })],
-    ['an error', answer({}, 500)],
-    ['no answer', async () => Promise.reject(new TypeError('network'))],
-  ])('uses the browser camera for %s', async (_name, fetcher) => {
-    const getUserMedia = vi.fn(async () => {
-      const error = new Error('refused')
-      error.name = 'NotFoundError'
-      throw error
-    })
-    withMediaDevices(getUserMedia)
-    await expect(new HubAwareBrowserCamera(fetcher).open()).rejects.toMatchObject({
-      problem: 'missing',
-    })
-    expect(getUserMedia).toHaveBeenCalledTimes(1)
   })
 })

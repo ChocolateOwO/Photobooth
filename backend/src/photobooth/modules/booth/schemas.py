@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Literal, cast
 
 from pydantic import BaseModel, Field
 
 from photobooth.modules.booth.domain import (
     BoothFrame,
+    Footer,
     FrameMenu,
     FramePlan,
     PhotoSlot,
@@ -91,6 +92,23 @@ class StartScreenResponse(BaseModel):
         )
 
 
+class FooterResponse(BaseModel):
+    """The client's mark in the band at the bottom of the booth screens."""
+
+    mode: Literal["text", "image", "none"]
+    text: str
+    image_url: str | None = Field(description="The uploaded mark when mode is image")
+    height_pct: int = Field(description="Height of the mark as a share of the screen height")
+
+    @classmethod
+    def of(cls, footer: Footer) -> FooterResponse:
+        image = None
+        if footer.image_version is not None:
+            image = f"/api/booth/start/footer?v={footer.image_version}"
+        mode = cast(Literal["text", "image", "none"], footer.mode)
+        return cls(mode=mode, text=footer.text, image_url=image, height_pct=footer.height_pct)
+
+
 class FrameMenuResponse(BaseModel):
     frames: list[BoothFrameResponse] = Field(description="Offered frames in a stable order")
     layouts: list[str] = Field(description="Layouts with at least one offered frame")
@@ -98,6 +116,7 @@ class FrameMenuResponse(BaseModel):
     theme: dict[str, str] = Field(description="Event theme tokens for the participant screens")
     start_screen: StartScreenResponse
     countdown_seconds: int = Field(description="Seconds counted down before each photo")
+    footer: FooterResponse
 
     @classmethod
     def of(cls, menu: FrameMenu) -> FrameMenuResponse:
@@ -108,4 +127,5 @@ class FrameMenuResponse(BaseModel):
             theme=dict(menu.theme_tokens),
             start_screen=StartScreenResponse.of(menu.start_screen),
             countdown_seconds=menu.countdown_seconds,
+            footer=FooterResponse.of(menu.footer),
         )

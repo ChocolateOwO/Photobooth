@@ -17,7 +17,7 @@ describe('AdminGate', () => {
   it('asks to pair the kiosk when this browser has no device key', async () => {
     const { server } = renderAdmin('/admin', { paired: false })
     expect(await screen.findByRole('heading', { name: 'Kiosk not paired' })).toBeInTheDocument()
-    expect(screen.getByText(/run scripts\\run-dummy\.ps1 -PairOnly/)).toBeInTheDocument()
+    expect(screen.getByText(/Open this app from the booth computer/)).toBeInTheDocument()
     expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
     expect(server.requests.filter((r) => r.path.startsWith('/api/admin'))).toEqual([])
   })
@@ -123,9 +123,12 @@ describe('AdminGate', () => {
     expect(server.signedIn).toBe(false)
   })
 
-  it('offers a large Admin link on the home page', async () => {
+  it('offers a labeled Admin entrance on the home page without printing its address', async () => {
     renderAdmin('/')
-    const link = await screen.findByRole('link', { name: 'Admin' })
+    const link = await screen.findByRole('link', { name: 'หน้าจัดการ' })
     expect(link).toHaveAttribute('href', '/admin')
+    expect(link).toHaveTextContent('หน้าจัดการ')
+    expect(link).not.toHaveTextContent(/\/admin|127\.0\.0\.1/)
+    expect(screen.getByRole('link', { name: 'เริ่มถ่ายรูป' })).toHaveAttribute('href', '/booth')
   })
 })

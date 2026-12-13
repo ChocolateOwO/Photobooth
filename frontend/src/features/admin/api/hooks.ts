@@ -157,7 +157,11 @@ function useFrameMutation<TArgs, TResult>(run: (args: TArgs) => Promise<TResult>
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: run,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [...ADMIN_QUERY_ROOT, 'frames'] }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: [...ADMIN_QUERY_ROOT, 'frames'] })
+      // A frame uploaded at any size brings its own photo size, and renaming it renames that size.
+      return queryClient.invalidateQueries({ queryKey: adminKeys.templates() })
+    },
   })
 }
 

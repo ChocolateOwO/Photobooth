@@ -37,12 +37,13 @@ describe('event theme: quick presets', () => {
     expect(radios.length).toBeGreaterThanOrEqual(6)
     // One horizontal strip of compact options: three colour dots, the name and a Details icon.
     const options = screen.getAllByTestId('theme-option')
-    expect(options).toHaveLength(7)
+    expect(options).toHaveLength(8)
     expect(new Set(options.map((o) => o.parentElement)).size).toBe(1)
     for (const option of options) expect(option.querySelectorAll('[data-swatch]')).toHaveLength(3)
     expect(options.filter((o) => o.hasAttribute('data-selected'))).toHaveLength(1)
     expect(options[0]).toHaveAttribute('data-selected')
     expect(screen.getByRole('button', { name: 'View details of Blush Wedding' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'View details of Christmas' })).toBeInTheDocument()
     expect(screen.queryByText('Soft blush pink with deep rose.')).toBeNull()
     expect(screen.getByTestId('contrast-ok')).toHaveTextContent('All text and buttons meet WCAG AA contrast.')
     expect(previewVar('background')).toBe(presetById('midnight_blue').tokens.background)
@@ -222,15 +223,16 @@ describe('event theme: colours from the background', () => {
 })
 
 describe('built-in frames in the frame manager', () => {
-  it('labels built-in frames and offers no replace, rename or delete for them', async () => {
+  it('labels built-in frames, lets them be renamed or replaced but never deleted', async () => {
     renderAdmin('/admin/frames', { server: signedInServer() })
     await userEvent.click(await screen.findByRole('button', { name: 'Built-in' }))
     const rows = screen.getAllByTestId('frame-row')
     expect(rows).toHaveLength(6)
     for (const row of rows) {
       expect(within(row).getByText('Built-in')).toBeInTheDocument()
-      expect(within(row).getByText('Read-only')).toBeInTheDocument()
-      expect(within(row).queryByRole('button', { name: /Replace|Rename|Delete/ })).toBeNull()
+      expect(within(row).getByRole('button', { name: /^Rename / })).toBeInTheDocument()
+      expect(within(row).getByRole('button', { name: /^Replace file for / })).toBeInTheDocument()
+      expect(within(row).queryByRole('button', { name: /^Delete / })).toBeNull()
       expect(within(row).getAllByRole('img', { name: /sample output$/ })).toHaveLength(1)
     }
     await userEvent.click(screen.getByRole('button', { name: 'Uploaded' }))

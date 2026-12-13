@@ -54,7 +54,8 @@ test('the frame manager lists compact layout rows with specifications on request
   ).toBeVisible()
 
   const rows = page.getByTestId('layout-row')
-  await expect(rows).toHaveCount(3)
+  await expect(rows).toHaveCount(4)
+  await expect(rows.last()).toContainText('2x6 photo strip (3 shots)')
   for (const [index, layout] of LAYOUTS.entries()) {
     const row = rows.nth(index)
     await expect(row).toContainText(layout.name)
@@ -206,7 +207,7 @@ async function boothFrameNames(page: Page): Promise<string[]> {
 }
 
 function sizePill(page: Page, label: string) {
-  return page.getByRole('group', { name: 'Photo sizes available' }).getByRole('button', { name: new RegExp(`^${label}`) })
+  return page.getByRole('group', { name: 'Photo sizes available' }).getByRole('button', { name: new RegExp(`^${label},`) })
 }
 
 test('uploads reach every profile offering their size, without editing the profile', async ({ page }) => {
@@ -227,8 +228,8 @@ test('uploads reach every profile offering their size, without editing the profi
   await page.getByRole('link', { name: 'New profile' }).click()
   await page.getByLabel('Profile name').fill(PROFILE)
   await page.getByLabel('Title', { exact: true }).fill('Frames please')
-  await expect(page.getByTestId('available-frames-summary')).toHaveText('13 frames available to participants.')
-  await expect(sizePill(page, '2×6')).toHaveAccessibleName('2×6, 5 frames')
+  await expect(page.getByTestId('available-frames-summary')).toHaveText('52 frames available to participants.')
+  await expect(sizePill(page, '2×6')).toHaveAccessibleName('2×6, 14 frames')
   await page.getByRole('button', { name: 'Save profile' }).click()
   await expect(page).toHaveURL(/\/admin\/profiles\/[0-9a-f-]{36}$/)
   await page.reload()
