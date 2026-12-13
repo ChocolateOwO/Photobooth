@@ -33,8 +33,15 @@ class UploadLimits:
     min_height: int = 16
 
 
+LOGO_MAX_BYTES = 512 * 1024 * 1024
+LOGO_MAX_SIDE = 65_535  # the largest side a PNG or JPEG can have
+
 LIMITS: dict[AssetKind, UploadLimits] = {
-    AssetKind.LOGO: UploadLimits(max_bytes=5 * 1024 * 1024, max_width=4096, max_height=4096),
+    # A logo is fitted to its place on screen, so any picture works: its size is not limited
+    # (only the guard against a picture too big to open in memory still applies).
+    AssetKind.LOGO: UploadLimits(
+        max_bytes=LOGO_MAX_BYTES, max_width=LOGO_MAX_SIDE, max_height=LOGO_MAX_SIDE
+    ),
     AssetKind.BACKGROUND: UploadLimits(max_bytes=12 * 1024 * 1024, max_width=7680, max_height=7680),
     # Frame rules (plan): PNG, exact canvas size, at most 10 MB.
     AssetKind.FRAME: UploadLimits(max_bytes=10 * 1024 * 1024, max_width=7680, max_height=7680),

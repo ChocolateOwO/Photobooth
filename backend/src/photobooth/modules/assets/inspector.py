@@ -49,13 +49,12 @@ class PillowImageInspector:
                     )
         except AssetValidationError:
             raise
-        except (
-            OSError,
-            ValueError,
-            SyntaxError,
-            Image.DecompressionBombError,
-            Image.DecompressionBombWarning,
-        ) as exc:
+        except (Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
+            raise AssetValidationError(
+                "The picture has too many pixels to open; save it smaller (for example at most "
+                "8000 px a side) and try again."
+            ) from exc
+        except (OSError, ValueError, SyntaxError) as exc:
             raise AssetValidationError("The file is not a valid PNG or JPEG image.") from exc
         if animated:
             raise AssetValidationError("Animated images are not accepted.")

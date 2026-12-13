@@ -196,7 +196,7 @@ describe('the booth shell while the server is lost', () => {
     let up = true
     const fetcher = async () =>
       up
-        ? new Response(JSON.stringify({ status: 'ok', instance: 'dummy', database: 'ok' }), {
+        ? new Response(JSON.stringify({ status: 'ok', instance: 'sandbox', database: 'ok' }), {
             status: 200,
             headers: { 'content-type': 'application/json' },
           })

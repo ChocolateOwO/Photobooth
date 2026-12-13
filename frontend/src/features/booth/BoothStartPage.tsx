@@ -16,14 +16,14 @@ export function BoothStartPage() {
 
   if (menu.isPending) {
     return (
-      <BoothShell>
+      <BoothShell withMark={false}>
         <p className={styles.loading}>Loading…</p>
       </BoothShell>
     )
   }
   if (menu.isError) {
     return (
-      <BoothShell>
+      <BoothShell withMark={false}>
         <BoothLoadState error={menu.error} onRetry={() => void menu.refetch()} />
       </BoothShell>
     )
@@ -31,12 +31,13 @@ export function BoothStartPage() {
 
   const screen = menu.data.start_screen
   return (
-    <BoothShell>
+    <BoothShell tokens={menu.data.theme} startBackground={screen.background_url} withMark={false}>
       <StartScreen
         tokens={menu.data.theme}
-        backgroundImageUrl={screen.background_url}
         logoUrl={screen.logo_url}
         startText={screen.start_button_text}
+        // START SCREEN ONLY: remove this prop to hide the activity name.
+        activityName="Photobooth"
         onStart={() => booth.go('frames')}
       />
     </BoothShell>

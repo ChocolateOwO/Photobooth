@@ -21,18 +21,25 @@ from photobooth.modules.screen.domain import (
 )
 
 Clock = Callable[[], float]
+CAPTURE_WIDTHS = (1920, 2048, 2560, 3840)
+DEFAULT_CAPTURE_WIDTH = CAPTURE_WIDTHS[-1]
 
 
 class PcCameraService:
     """The camera an organizer chose in Admin for the TV booth."""
 
     def __init__(
-        self, cameras: PcCameras, choice: CameraChoiceStore,
+        self,
+        cameras: PcCameras,
+        choice: CameraChoiceStore,
         default_camera: Callable[[], int | None] = lambda: None,
+        resolution: CameraChoiceStore | None = None,
     ) -> None:
         self._cameras = cameras
         self._choice = choice
         self._default_camera = default_camera
+        self._resolution = resolution
+        self._resolution_lock = threading.Lock()
 
     def cameras(self) -> list[PcCameraInfo]:
         return self._cameras.available()
@@ -52,11 +59,21 @@ class PcCameraService:
     def choose(self, index: int | None) -> None:
         self._choice.save(index)
 
+    def capture_width(self) -> int:
+        width = self._resolution.load() if self._resolution is not None else None
+        return width if width in CAPTURE_WIDTHS else DEFAULT_CAPTURE_WIDTH
+
+    def set_capture_width(self, width: int) -> None:
+        if self._resolution is not None:
+            with self._resolution_lock:
+                self._resolution.save(width)
+
     def frame(self, max_width: int | None = None) -> bytes:
         index = self._active_camera()
         if index is None:
             index = 0  # until an organizer chooses: the PC's first camera, like a browser does
-        return self._cameras.frame(index, max_width)
+        width = self.capture_width()
+        return self._cameras.frame(index, min(max_width, width) if max_width else width)
 
     def preview(self, index: int, max_width: int | None = None) -> bytes:
         return self._cameras.frame(index, max_width)

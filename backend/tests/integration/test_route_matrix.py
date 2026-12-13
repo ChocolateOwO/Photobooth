@@ -13,6 +13,7 @@ READ_ONLY_PUBLIC = {
     "/api/health",
     "/api/version",
     "/api/kiosk/status",
+    "/api/brand",
     "/api/templates",
     "/api/templates/{key}",
     "/api/templates/{key}/blank.png",

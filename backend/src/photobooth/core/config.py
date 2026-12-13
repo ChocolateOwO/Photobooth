@@ -10,7 +10,7 @@ from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, Settings
 
 from photobooth.core.errors import ConfigurationError
 
-Instance = Literal["dummy", "main"]
+Instance = Literal["sandbox", "main"]
 Profile = Literal["dev", "e2e", "test", "prod"]
 
 KIOSK_ALLOWED_HOSTS: tuple[str, ...] = ("localhost", "127.0.0.1")
@@ -42,6 +42,7 @@ class AppSettings(BaseSettings):
     config_dir: Path = Path("config")
 
     kiosk_host: str = "127.0.0.1"
+    allow_short_admin_password: bool = False
     kiosk_port: int = Field(ge=1, le=65535)
     ui_port: int | None = Field(default=None, ge=1, le=65535)
     delivery_host: str = "0.0.0.0"  # noqa: S104 - delivery listener is intentionally LAN-facing
@@ -52,8 +53,7 @@ class AppSettings(BaseSettings):
     # screens only (never Admin) and the photos come from this PC's camera. Unset: no listener.
     screen_host: str = "0.0.0.0"  # noqa: S104 - the TV screen listener is LAN-facing by intent
     screen_port: int | None = Field(default=None, ge=1, le=65535)
-    # Opt-in: the Mice Hub on this PC (e.g. http://127.0.0.1:8642). Its shared cameras are then
-    # listed next to this PC's own in Admin, so the booth and the Hub never fight over one webcam.
+
     hub_url: str | None = None
 
     frontend_dist: Path | None = None
@@ -101,7 +101,11 @@ class AppSettings(BaseSettings):
 
     @property
     def device_cookie_name(self) -> str:
-        return f"pb_device_{self.instance}"
+        return "pb_apoe_device_main" if self.instance == "main" else f"pb_device_{self.instance}"
+
+    @property
+    def admin_cookie_name(self) -> str:
+        return "pb_apoe_admin_main" if self.instance == "main" else f"pb_admin_{self.instance}"
 
     @property
     def allowed_origins(self) -> frozenset[str]:

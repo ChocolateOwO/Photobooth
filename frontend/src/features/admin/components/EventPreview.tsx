@@ -5,7 +5,7 @@ import { useAdminApi } from '../../../shared/api/AdminApiContext'
 import { EventMessage, EventScreen } from '../../../shared/eventUi/EventUi'
 import { FrameCarousel } from '../../../shared/eventUi/FrameCarousel'
 import { StartScreen } from '../../../shared/eventUi/StartScreen'
-import { galleryFrames, offeredLayouts } from '../frameCatalog'
+import { galleryFrames, groupedLayoutNames, offeredLayouts } from '../frameCatalog'
 import { IconButton, PillGroup } from './ui/Controls'
 import styles from './EventPreview.module.css'
 
@@ -196,7 +196,8 @@ export function EventPreview({ settings, templates, frames }: EventPreviewProps)
   const swap = () => apply({ width: size.height, height: size.width })
 
   const retakeText = RETAKE_LABELS[settings.retake_mode]
-  const layoutNames = offeredLayouts(settings.enabled_layouts, frames ?? [], templates).map(
+  const layoutNames = groupedLayoutNames(
+    offeredLayouts(settings.enabled_layouts, frames ?? [], templates),
     (key) => templates.find((t) => t.key === key)?.name ?? key,
   )
   const sizeError = `Enter a whole number from ${PREVIEW_LIMITS.min} to ${PREVIEW_LIMITS.max} px.`

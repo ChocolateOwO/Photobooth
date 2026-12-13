@@ -1,10 +1,10 @@
 # Phase gate: every automated check. Exit 0 only if all pass.
-# Writes Dummy\data\verify\<commit>.json (result=passed) only when the tree is clean and all steps pass.
+# Writes Sandbox\data\verify\<commit>.json (result=passed) only when the tree is clean and all steps pass.
 [CmdletBinding()]
 param()
 
 . (Join-Path $PSScriptRoot 'lib\common.ps1')
-Assert-DummyLayout
+Assert-SandboxLayout
 Clear-PhotoboothEnvironment
 
 $results = New-Object System.Collections.Generic.List[object]
@@ -110,7 +110,7 @@ try {
         $root = Get-ThaiTempRoot -Prefix 'pb-verify'
         try {
             $envFile = Join-Path $root 'config\photobooth.env'
-            Invoke-Native $python @('-m', 'photobooth', 'init-env', '--instance', 'dummy', '--profile', 'test',
+            Invoke-Native $python @('-m', 'photobooth', 'init-env', '--instance', 'sandbox', '--profile', 'test',
                 '--instance-root', $root, '--output', $envFile, '--kiosk-port', '18111',
                 '--delivery-port', '18113', '--delivery-host', '127.0.0.1')
             Invoke-Native $python @('-m', 'photobooth', 'db-upgrade', '--env-file', $envFile, '--expect-root', $root, '--expect-profile', 'test')
@@ -151,7 +151,7 @@ try {
     Step 'frontend eslint' { Invoke-Native 'npm.cmd' @('run', 'lint') $frontend }
     Step 'frontend vitest' { Invoke-Vitest $frontend }
     Step 'frontend vite production build' {
-        $env:PHOTOBOOTH_INSTANCE = 'dummy'
+        $env:PHOTOBOOTH_INSTANCE = 'sandbox'
         Invoke-Native 'npm.cmd' @('run', 'build') $frontend
     }
     Step 'playwright smoke (e2e instance)' {

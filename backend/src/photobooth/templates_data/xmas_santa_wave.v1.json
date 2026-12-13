@@ -1,0 +1,76 @@
+{
+  "key": "xmas_santa_wave",
+  "version": 1,
+  "name": "Christmas Santa Wave (4 shots)",
+  "physical": {
+    "width_in": 3,
+    "height_in": 7
+  },
+  "dpi": 300,
+  "canvas": {
+    "width": 900,
+    "height": 2100
+  },
+  "orientation": "portrait",
+  "photos_per_output": 4,
+  "captures_per_session": 4,
+  "outputs_per_session": 1,
+  "output_capture_groups": [
+    [
+      1,
+      2,
+      3,
+      4
+    ]
+  ],
+  "slots": [
+    {
+      "index": 1,
+      "x": 125,
+      "y": 334,
+      "w": 654,
+      "h": 285,
+      "fit": "cover",
+      "anchor": "center"
+    },
+    {
+      "index": 2,
+      "x": 125,
+      "y": 691,
+      "w": 655,
+      "h": 286,
+      "fit": "cover",
+      "anchor": "center"
+    },
+    {
+      "index": 3,
+      "x": 125,
+      "y": 1050,
+      "w": 654,
+      "h": 291,
+      "fit": "cover",
+      "anchor": "center"
+    },
+    {
+      "index": 4,
+      "x": 125,
+      "y": 1411,
+      "w": 655,
+      "h": 294,
+      "fit": "cover",
+      "anchor": "center"
+    }
+  ],
+  "safe_area_inset": 36,
+  "bleed": 0,
+  "branding_area": null,
+  "frame_rules": {
+    "format": "PNG",
+    "mode": "RGBA",
+    "exact_size": true,
+    "max_bytes": 10485760,
+    "color": "sRGB or untagged",
+    "slot_min_transparency": 0.95,
+    "animated": false
+  }
+}

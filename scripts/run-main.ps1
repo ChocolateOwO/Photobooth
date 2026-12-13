@@ -1,6 +1,6 @@
 # Start the Main instance: one backend process (kiosk 127.0.0.1:8121 serving the API and the built
 # screens; delivery 8123 on the LAN for guests' phones), then pair this browser as the kiosk.
-# Never touches Dummy. Main never migrates on start: a database behind the code is refused here,
+# Never touches Sandbox. Main never migrates on start: a database behind the code is refused here,
 # because Main migrates only during a promotion, after a verified backup.
 #   -NoBrowser   start only; print how to pair
 #   -PairOnly    rotate the pairing code and open the pairing URL for an already-running Main

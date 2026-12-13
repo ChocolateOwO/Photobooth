@@ -34,7 +34,7 @@ def test_sets_and_changes_password_from_stdin(
     args = ["admin-set-password", "--env-file", str(env), "--password-stdin"]
     assert main([*args, "--expect-root", str(thai_root), "--expect-profile", "test"]) == 0
     out = capsys.readouterr()
-    assert json.loads(out.out) == {"username": "admin", "instance": "dummy"}
+    assert json.loads(out.out) == {"username": "admin", "instance": "sandbox"}
     assert PASSWORD not in out.out + out.err
     first = _hash(thai_root)
     assert first.startswith("$argon2id$")
@@ -53,6 +53,41 @@ def test_powershell_bom_on_stdin_is_not_part_of_the_password(
     assert main(["db-upgrade", "--env-file", str(env)]) == 0
     monkeypatch.setattr("sys.stdin", io.StringIO("﻿" + PASSWORD + "\r\n"))
     assert main(["admin-set-password", "--env-file", str(env), "--password-stdin"]) == 0
+    assert PasswordHasher().verify(_hash(thai_root), PASSWORD)
+
+
+def test_local_password_file_is_generated_and_updates_only_on_change(
+    thai_root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from argon2 import PasswordHasher
+
+    env = _init_env(thai_root)
+    assert main(["db-upgrade", "--env-file", str(env)]) == 0
+    path = env.with_name("admin-password.txt")
+    args = [
+        "admin-set-password",
+        "--env-file",
+        str(env),
+        "--use-or-create-password-file",
+        str(path),
+    ]
+    assert main(args) == 0
+    password = path.read_text(encoding="utf-8").strip()
+    first = _hash(thai_root)
+    assert len(password) >= 12
+    assert PasswordHasher().verify(first, password)
+
+    assert main(args) == 0
+    assert path.read_text(encoding="utf-8").strip() == password
+    assert _hash(thai_root) == first
+    assert password not in capsys.readouterr().out
+
+    path.write_text(PASSWORD + "\nsecond line\n", encoding="utf-8-sig")
+    assert main(args) == 2
+    assert _hash(thai_root) == first
+
+    path.write_text(PASSWORD + "\n", encoding="utf-8-sig")
+    assert main(args) == 0
     assert PasswordHasher().verify(_hash(thai_root), PASSWORD)
 
 
@@ -90,6 +125,32 @@ def test_refuses_weak_password_and_wrong_intent(
     assert main(["admin-set-password", "--env-file", str(env), "--password-stdin", *wrong]) == 2
 
 
+def test_main_password_file_supports_four_characters_when_enabled(thai_root: Path) -> None:
+    from argon2 import PasswordHasher
+
+    env = _init_env(thai_root, "main")
+    assert main(["db-upgrade", "--env-file", str(env)]) == 0
+    path = env.with_name("admin-password.txt")
+    path.write_text("A7?e\n", encoding="utf-8")
+    args = [
+        "admin-set-password",
+        "--env-file",
+        str(env),
+        "--use-or-create-password-file",
+        str(path),
+    ]
+    assert main(args) == 2
+    with env.open("a", encoding="utf-8") as file:
+        file.write("\nPHOTOBOOTH_ALLOW_SHORT_ADMIN_PASSWORD=true\n")
+    assert main(args) == 0
+    saved = _hash(thai_root)
+    assert PasswordHasher().verify(saved, "A7?e")
+
+    path.write_text("A7?\n", encoding="utf-8")
+    assert main(args) == 2
+    assert _hash(thai_root) == saved
+
+
 def test_refuses_unmigrated_database_and_running_instance(
     thai_root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -103,14 +164,3 @@ def test_refuses_unmigrated_database_and_running_instance(
     with InstanceLock(thai_root / "data" / "instance.lock"):
         monkeypatch.setattr("sys.stdin", io.StringIO(PASSWORD + "\n"))
         assert main(args) == 2
-
-
-def test_factory_default_sets_admin_admin123_despite_the_prod_length_policy(
-    thai_root: Path,
-) -> None:
-    from argon2 import PasswordHasher
-
-    env = _init_env(thai_root)
-    assert main(["db-upgrade", "--env-file", str(env)]) == 0
-    assert main(["admin-set-password", "--env-file", str(env), "--factory-default"]) == 0
-    assert PasswordHasher().verify(_hash(thai_root), "admin123")

@@ -29,7 +29,7 @@ class AdminPrincipal:
 
 
 class AdminCookieSettings:
-    """Instance-scoped admin session cookie name (Dummy and Main never share it)."""
+    """Instance-scoped admin session cookie name (Sandbox and Main never share it)."""
 
     def __init__(self, cookie_name: str) -> None:
         self.cookie_name = cookie_name

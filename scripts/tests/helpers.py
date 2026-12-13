@@ -25,7 +25,7 @@ def git(repo: Path, *args: str) -> str:
 def new_repo(label: str) -> Path:
     root = Path(tempfile.gettempdir()) / f"pb-ทดลอง-{label}-{secrets.token_hex(4)}"
     root.mkdir(parents=True)
-    git(root, "init", "-q", "-b", "dummy")
+    git(root, "init", "-q", "-b", "sandbox")
     git(root, "config", "user.name", "photobooth-test")
     git(root, "config", "user.email", "test@example.invalid")
     git(root, "config", "core.autocrlf", "false")

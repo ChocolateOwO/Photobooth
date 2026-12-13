@@ -45,6 +45,10 @@ class AppMetaRepository(ABC):
     def set_if_absent(self, key: str, value: str) -> str:
         """Store `value` unless the key exists; return the stored value either way."""
 
+    def put(self, key: str, value: str) -> None:
+        """Store `value`, replacing any earlier one."""
+        raise NotImplementedError
+
     @abstractmethod
     def ping(self) -> bool:
         """True when the database answers a trivial query."""
@@ -54,6 +58,27 @@ class AppMetaRepository(ABC):
 
     def read_instance(self) -> str | None:
         return self.get(self.INSTANCE_KEY)
+
+
+BRAND_NAME = "APOE"
+BRAND_TAGLINE = "PHOTOBOOTH"
+BRAND_TEXT_MAX = 40
+
+
+@dataclass(frozen=True)
+class Brand:
+    """The studio's own name, shown on the start page and in Admin (not an event's branding)."""
+
+    name: str = BRAND_NAME
+    tagline: str = BRAND_TAGLINE
+
+    def problems(self) -> list[str]:
+        found = []
+        if not self.name.strip():
+            found.append("Enter the studio name.")
+        if len(self.name) > BRAND_TEXT_MAX or len(self.tagline) > BRAND_TEXT_MAX:
+            found.append(f"Keep the name and the second line to {BRAND_TEXT_MAX} characters.")
+        return found
 
 
 @dataclass(frozen=True)

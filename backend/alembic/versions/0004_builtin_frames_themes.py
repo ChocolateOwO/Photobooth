@@ -12,9 +12,7 @@ Revises: 0003_frames
 Create Date: 2026-09-18
 """
 
-import hashlib
 import json
-import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
@@ -22,11 +20,11 @@ import sqlalchemy as sa
 from alembic import op
 
 from photobooth.modules.frames.builtin import (
-    BUILTIN_NAMESPACE,
     BUILTIN_TEMPLATE_VERSION,
     builtin_frame_id,
-    builtin_frames,
+    original_builtin_frames,
 )
+from photobooth.modules.frames.seed import insert_packaged_frame
 from photobooth.modules.frames.validator import PillowFrameValidator
 from photobooth.modules.templates.repository import JsonTemplateRepository
 from photobooth.modules.themes.domain import (
@@ -48,10 +46,6 @@ LEGACY_COLUMNS = (
     "button_color",
     "text_color",
 )
-
-
-def _media_id(family: str, template_key: str) -> str:
-    return str(uuid.uuid5(BUILTIN_NAMESPACE, f"media/{family}/{template_key}"))
 
 
 NAME_MAX = 80
@@ -89,59 +83,11 @@ def _insert_builtin_frames(conn: sa.Connection, now: datetime) -> None:
         t.key: t for t in JsonTemplateRepository().all() if t.version == BUILTIN_TEMPLATE_VERSION
     }
     validator = PillowFrameValidator()
-    for frame in builtin_frames():
+    for frame in original_builtin_frames():
         data = frame.read()
         report = validator.validate(data, templates[frame.template_key])  # never insert a bad frame
-        sha = hashlib.sha256(data).hexdigest()
-        existing = conn.execute(
-            sa.text("SELECT id FROM media_assets WHERE kind = 'frame' AND sha256 = :sha"),
-            {"sha": sha},
-        ).scalar()
-        media_id = existing or _media_id(frame.family.id, frame.template_key)
-        if existing is None:
-            conn.execute(
-                sa.text(
-                    "INSERT INTO media_assets (id, kind, storage_key, mime, width, height, bytes, "
-                    "sha256, created_at) VALUES (:id, 'frame', :key, 'image/png', :w, :h, :b, "
-                    ":sha, "
-                    ":at)"
-                ),
-                {
-                    "id": media_id,
-                    "key": f"assets/frame/{sha[:2]}/{sha}.png",
-                    "w": report.width,
-                    "h": report.height,
-                    "b": len(data),
-                    "sha": sha,
-                    "at": now,
-                },
-            )
         _rename_clashing_upload(conn, frame.template_key, frame.name)
-        conn.execute(
-            sa.text(
-                "INSERT INTO frame_assets (id, media_asset_id, template_key, template_version, "
-                "name, status, report, created_at, updated_at, builtin, family) VALUES (:id, "
-                ":media, :key, "
-                ":version, :name, 'valid', :report, :at, :at, 1, :family)"
-            ),
-            {
-                "id": frame.id,
-                "media": media_id,
-                "key": frame.template_key,
-                "version": BUILTIN_TEMPLATE_VERSION,
-                "name": frame.name,
-                "report": json.dumps(
-                    {
-                        "warnings": list(report.warnings),
-                        "width": report.width,
-                        "height": report.height,
-                        "slot_transparency": [round(v, 4) for v in report.slot_transparency],
-                    }
-                ),
-                "at": now,
-                "family": frame.family.id,
-            },
-        )
+        insert_packaged_frame(conn, frame, data, report, now, name=frame.name)
 
 
 def upgrade() -> None:

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>APOE Photobooth</title>
+    <link rel="stylesheet" href="./frontend/src/features/system/SystemHomePage.module.css">
+    <style>body { margin: 0; }</style>
+  </head>
+  <body class="page">
+    <header class="header">
+      <a href="./index.html" class="brand">
+        <span class="brandIcon">
+          <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path d="M3 7h5l2-3h4l2 3h5v13H3z" stroke-linejoin="round"/>
+            <circle cx="12" cy="13" r="4"/><path d="M17 10h1"/>
+          </svg>
+        </span>
+        <span>APOE<small>PHOTOBOOTH</small></span>
+      </a>
+      <a class="adminLink" href="http://127.0.0.1:8121/admin">หน้าจัดการ <span aria-hidden="true">↗</span></a>
+    </header>
+    <main class="main">
+      <section class="hero" aria-labelledby="home-title">
+        <div class="heroCopy">
+          <h1 id="home-title">เก็บรอยยิ้ม<span>ไว้ในรูปถ่าย</span></h1>
+          <p class="description">ถ่ายเดี่ยว ถ่ายคู่ หรือชวนเพื่อนเข้ากล้อง แล้วเก็บรูปกลับไปด้วยกัน</p>
+          <a class="startLink" href="http://127.0.0.1:8121/booth">เริ่มถ่ายรูป <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="visual">
+          <img src="./frontend/src/assets/studio-photo-strips.webp" alt="" width="1120" height="1120" fetchpriority="high">
+        </div>
+      </section>
+      <ol class="steps" aria-label="วิธีถ่ายรูป">
+        <li><strong>เลือกกรอบ</strong><span>เลือกลายและขนาดที่ชอบ</span></li>
+        <li><strong>ถ่ายและตกแต่ง</strong><span>เติมฟิลเตอร์หรือสติกเกอร์ได้</span></li>
+        <li><strong>รับรูปผ่าน QR</strong><span>สแกนเพื่อดาวน์โหลดลงมือถือ</span></li>
+      </ol>
+    </main>
+  </body>
+</html>

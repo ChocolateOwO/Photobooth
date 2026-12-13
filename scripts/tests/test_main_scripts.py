@@ -20,7 +20,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from test_stop_dummy import MARKER, _identity, _kill_tree
+from test_stop_sandbox import MARKER, _identity, _kill_tree
 
 from helpers import APP_ROOT, SCRIPTS, git, remove_tree
 
@@ -98,7 +98,7 @@ def test_the_real_install_needs_an_approved_tag() -> None:
     assert "needs -Tag" in result.stdout + result.stderr
 
 
-def test_the_main_launcher_refuses_to_run_from_the_dummy_checkout() -> None:
+def test_the_main_launcher_refuses_to_run_from_the_sandbox_checkout() -> None:
     result = _run("run-main.ps1", "-NoBrowser")
     assert result.returncode != 0
     assert "expected <project>\\Main\\app layout" in result.stdout + result.stderr
@@ -139,7 +139,7 @@ def _run_env(script: str, env: dict[str, str], *args: str) -> subprocess.Complet
 def test_a_rehearsal_never_goes_inside_the_project_whatever_temp_says() -> None:
     """P13-R1. A commit that does not exist backs the guard up: even if the path check failed,
     nothing could be cloned or written."""
-    inside = APP_ROOT.parent  # <project>\Dummy, an existing folder inside the project
+    inside = APP_ROOT.parent  # <project>\Sandbox, an existing folder inside the project
     env = os.environ | {"TEMP": str(inside), "TMP": str(inside)}
     target = inside / "Main"
     result = _run_env(
@@ -181,13 +181,13 @@ def test_a_short_path_name_is_refused(temp_base: Path) -> None:
 
 
 def test_stop_main_refuses_a_record_that_is_not_mains(temp_base: Path) -> None:
-    """P13-R7: a Dummy record (or any other) is never acted on by the Main stopper."""
+    """P13-R7: a Sandbox record (or any other) is never acted on by the Main stopper."""
     proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)", MARKER])
-    pid_file = temp_base / "dummy-processes.json"
+    pid_file = temp_base / "sandbox-processes.json"
     try:
         ident = _identity(proc)
         record = {
-            "instance": "dummy",
+            "instance": "sandbox",
             "processes": [{"role": "backend", "pid": proc.pid, "marker": MARKER, **ident}],
         }
         pid_file.write_text(json.dumps(record), encoding="utf-8")
@@ -200,12 +200,12 @@ def test_stop_main_refuses_a_record_that_is_not_mains(temp_base: Path) -> None:
 
 
 def test_stop_main_takes_no_record_from_inside_the_project() -> None:
-    dummy_record = APP_ROOT.parent / "data" / "run" / "dummy-processes.json"
-    before = dummy_record.read_bytes() if dummy_record.exists() else None
-    result = _run("stop-main.ps1", "-PidFile", str(dummy_record))
+    sandbox_record = APP_ROOT.parent / "data" / "run" / "sandbox-processes.json"
+    before = sandbox_record.read_bytes() if sandbox_record.exists() else None
+    result = _run("stop-main.ps1", "-PidFile", str(sandbox_record))
     assert result.returncode != 0
     assert "isolated tests only" in result.stdout + result.stderr
-    after = dummy_record.read_bytes() if dummy_record.exists() else None
+    after = sandbox_record.read_bytes() if sandbox_record.exists() else None
     assert after == before
 
 
@@ -284,13 +284,13 @@ def _probes(probe: str) -> list[int]:
 
 
 # ---- installing a published release from a fresh clone (README) ---------------------------------
-# Every -Release test runs the installer from a throwaway clone laid out as <temp>\proj\Dummy\app,
+# Every -Release test runs the installer from a throwaway clone laid out as <temp>\proj\Sandbox\app,
 # so its "real Main" is <temp>\proj\Main: whatever the owner's machine holds, nothing outside the
 # temp folder is ever a target (P13 review R4). Only refusals are exercised here.
 
 
 def _fresh_clone(base: Path) -> tuple[Path, str]:
-    app = base / "proj" / "Dummy" / "app"
+    app = base / "proj" / "Sandbox" / "app"
     shutil.copytree(SCRIPTS, app / "scripts", ignore=shutil.ignore_patterns("__pycache__", "tests"))
     git(app, "init", "-q", "-b", "main")
     for key, value in (
@@ -321,20 +321,20 @@ def _said(result: subprocess.CompletedProcess[bytes]) -> str:
 
 def test_a_release_must_be_an_annotated_milestone_tag_with_its_evidence(temp_base: Path) -> None:
     app, head = _fresh_clone(temp_base)
-    git(app, "tag", "dummy-patch-001-light")
-    git(app, "tag", "-a", "dummy-patch-002-bare", "-m", "no evidence")
-    git(app, "tag", "-a", "dummy-patch-003-other", "-m",
+    git(app, "tag", "sandbox-patch-001-light")
+    git(app, "tag", "-a", "sandbox-patch-002-bare", "-m", "no evidence")
+    git(app, "tag", "-a", "sandbox-patch-003-other", "-m",
         f"approved-commit: {'0' * 40}\napproval: approved 2026-10-04\nmanual-test: passed\n"
         f"verify-record-sha256: {'a' * 64}")  # fmt: skip
-    git(app, "tag", "-a", "dummy-patch-004-pending", "-m",
+    git(app, "tag", "-a", "sandbox-patch-004-pending", "-m",
         f"approved-commit: {head}\napproval: pending\nmanual-test: passed\n"
         f"verify-record-sha256: {'a' * 64}")  # fmt: skip
     for tag, refusal in (
-        ("dummy-patch-999-not-published", "is not in this clone"),
-        ("dummy-patch-001-light", "is not an annotated tag"),
-        ("dummy-patch-002-bare", "does not record"),
-        ("dummy-patch-003-other", "does not record"),
-        ("dummy-patch-004-pending", "records no approval"),
+        ("sandbox-patch-999-not-published", "is not in this clone"),
+        ("sandbox-patch-001-light", "is not an annotated tag"),
+        ("sandbox-patch-002-bare", "does not record"),
+        ("sandbox-patch-003-other", "does not record"),
+        ("sandbox-patch-004-pending", "records no approval"),
         ("v1.0", "Not a milestone tag"),
     ):
         result = _run_in(app, "-Release", tag)
@@ -347,9 +347,9 @@ def test_a_release_is_never_mixed_with_a_rehearsal_or_another_tag(temp_base: Pat
     app, _ = _fresh_clone(temp_base)
     for extra in (
         ["-Rehearsal", "-MainRoot", str(temp_base / "Main")],
-        ["-Tag", "dummy-patch-006-x"],
+        ["-Tag", "sandbox-patch-006-x"],
     ):
-        result = _run_in(app, "-Release", "dummy-patch-006-booth-camera-capture", *extra)
+        result = _run_in(app, "-Release", "sandbox-patch-006-booth-camera-capture", *extra)
         assert result.returncode != 0
         assert "not with -Rehearsal or -Tag" in _said(result)
     assert not (temp_base / "Main").exists()
@@ -365,7 +365,7 @@ def test_the_installer_needs_a_source(temp_base: Path) -> None:
 
 def test_a_piped_password_must_be_there(temp_base: Path) -> None:
     app, _ = _fresh_clone(temp_base)
-    result = _run_in(app, "-Release", "dummy-patch-999-not-published", "-AdminPasswordStdin")
+    result = _run_in(app, "-Release", "sandbox-patch-999-not-published", "-AdminPasswordStdin")
     assert result.returncode != 0
     assert "no password on the first line" in _said(result)
     assert not (temp_base / "proj" / "Main").exists()

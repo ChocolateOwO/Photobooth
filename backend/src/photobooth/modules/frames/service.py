@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import uuid
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
@@ -22,9 +23,28 @@ from photobooth.modules.frames.domain import (
 )
 from photobooth.modules.templates.domain import PhotoTemplate, TemplateNotFoundError
 
+# Upload with this layout key: the frame may be any size and its transparent holes are its photos.
+ANY_SIZE = "auto"
+
 
 class TemplateLookup(Protocol):
     def get(self, key: str, version: int | None = None) -> PhotoTemplate: ...
+
+
+class CustomLayouts(Protocol):
+    """Keeps the photo sizes made from uploaded frames (the templates module's store)."""
+
+    def make(self, data: bytes, name: str) -> PhotoTemplate:
+        """The photo size a frame of any size describes; ValueError when it has no photo hole."""
+        ...
+
+    def owns(self, key: str) -> bool:
+        """Whether the layout was made from an uploaded frame."""
+        ...
+
+    def add(self, template: PhotoTemplate) -> PhotoTemplate: ...
+
+    def rename(self, key: str, name: str) -> None: ...
 
 
 class FrameUsage(Protocol):
@@ -58,6 +78,7 @@ class FrameService:
         templates: TemplateLookup,
         usage: FrameUsage,
         visits: VisitsInProgress | None = None,
+        layouts: CustomLayouts | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         new_id: Callable[[], str] = lambda: str(uuid.uuid4()),
     ) -> None:
@@ -67,6 +88,7 @@ class FrameService:
         self._templates = templates
         self._usage = usage
         self._visits = visits
+        self._layouts = layouts
         self._clock = clock
         self._new_id = new_id
         self._asset_usage = _AssetUsage(repository)
@@ -80,10 +102,22 @@ class FrameService:
             ) from exc
 
     def upload(self, template_key: str, name: str, data: bytes) -> FrameAsset:
-        """Validate the PNG against the layout, store the original bytes, record the frame."""
-        template = self._template(template_key)
+        """Validate the PNG against the layout, store the original bytes, record the frame.
+
+        With the layout ANY_SIZE the frame brings its own photo size: the picture as it is, and a
+        photo in each transparent hole.
+        """
         frame_name = check_frame_name(name)
-        report = self._validator.validate(data, template)
+        if template_key == ANY_SIZE and self._layouts is not None:
+            try:
+                template = self._layouts.make(data, frame_name)
+            except ValueError as exc:
+                raise FrameValidationError([str(exc)]) from exc
+            report = self._validator.validate(data, template)
+            template = self._layouts.add(template)
+        else:
+            template = self._template(template_key)
+            report = self._validator.validate(data, template)
         asset = self._assets.upload("frame", data)
         now = self._clock()
         try:
@@ -122,8 +156,9 @@ class FrameService:
         return frame, data
 
     def replace_file(self, frame_id: str, data: bytes) -> FrameAsset:
-        """Swap in a corrected file. Profile selections keep working; old bytes stay untouched."""
-        frame = self._custom(frame_id)
+        """Swap in a corrected file. Profile selections keep working; old bytes stay untouched.
+        A built-in frame may be changed too: it then keeps the admin's picture."""
+        frame = self.get(frame_id)
         self._not_in_a_visit(frame_id)
         template = self._templates.get(frame.template_key, frame.template_version)
         report = self._validator.validate(data, template)
@@ -135,8 +170,11 @@ class FrameService:
         return updated
 
     def rename(self, frame_id: str, name: str) -> FrameAsset:
-        self._custom(frame_id)
-        return self._repository.rename(frame_id, check_frame_name(name), self._clock())
+        frame = self.get(frame_id)  # built-in frames may be renamed too
+        renamed = self._repository.rename(frame_id, check_frame_name(name), self._clock())
+        if self._layouts is not None and self._layouts.owns(frame.template_key):
+            self._layouts.rename(frame.template_key, renamed.name)
+        return renamed
 
     def delete(self, frame_id: str) -> None:
         """Remove an uploaded frame; it simply stops being offered (profiles choose sizes)."""
@@ -160,16 +198,22 @@ class FrameService:
     def ensure_builtin_files(self, catalog: tuple[BuiltinFrame, ...] | None = None) -> int:
         """Put the packaged PNG of every built-in frame into storage when it is missing.
 
-        The rows come from migration 0004; the bytes ship with the app. Returns how many files
+        The rows come from migrations; the bytes ship with the app. Returns how many files
         were written. Packaged bytes that do not match the recorded sha256 raise instead of being
         stored, so a damaged package is noticed at start-up.
         """
         written = 0
         for builtin in catalog if catalog is not None else builtin_frames():
             frame = self._repository.get(builtin.id)
-            if frame is None or not frame.builtin:
+            if frame is None:
                 continue
-            if self._assets.ensure_stored(frame.media_asset_id, builtin.read()):
+            data = builtin.read()
+            # A frame that is no longer built-in (the Christmas frames, or one the admin gave
+            # another picture) keeps its own file; its packaged picture is put back only while it
+            # still is that picture. A built-in row must match its package exactly.
+            if not frame.builtin and frame.sha256 != hashlib.sha256(data).hexdigest():
+                continue
+            if self._assets.ensure_stored(frame.media_asset_id, data):
                 written += 1
         return written
 
@@ -185,13 +229,17 @@ class FrameService:
             for frame in self._repository.list_frames()
         }
 
-    def offered_frames(self, layouts: Sequence[str]) -> list[FrameAsset]:
+    def offered_frames(
+        self, layouts: Sequence[str], hidden: Sequence[str] = ()
+    ) -> list[FrameAsset]:
         """Every valid frame of these layouts whose template still exists, in a stable order:
-        the layouts in the given order, then built-in frames first and names A-Z."""
+        the layouts in the given order, then built-in frames first and names A-Z. Frames an
+        event hides are left out (they stay in the library for other events)."""
+        skip = set(hidden)
         offered: list[FrameAsset] = []
         for layout in layouts:
             for frame in self._repository.list_frames(layout):
-                if frame.status is not FrameStatus.VALID:
+                if frame.status is not FrameStatus.VALID or frame.id in skip:
                     continue
                 try:
                     self._templates.get(frame.template_key, frame.template_version)
@@ -200,6 +248,6 @@ class FrameService:
                 offered.append(frame)
         return offered
 
-    def valid_frame_count(self, layouts: Sequence[str]) -> int:
+    def valid_frame_count(self, layouts: Sequence[str], hidden: Sequence[str] = ()) -> int:
         """Port for the event_profiles module: how many frames the booth would offer."""
-        return len(self.offered_frames(layouts))
+        return len(self.offered_frames(layouts, hidden))

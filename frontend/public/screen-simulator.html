@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>จอจำลอง 4K แนวตั้ง · Photobooth</title>
+    <style>
+      /* A stand-in for the booth's real display: the booth runs inside a 2160 x 3840 page (a 4K
+         screen turned 90 degrees), shown scaled down to fit this computer's window. Everything
+         inside is the real booth, so it can be tapped and tried as on the real screen. */
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #1d1f24;
+        color: #e9e9ee;
+        font-family: 'Segoe UI', system-ui, sans-serif;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      .bar {
+        flex: 0 0 auto;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 18px;
+        align-items: center;
+        justify-content: center;
+        padding: 10px 16px;
+        font-size: 14px;
+      }
+      .bar strong {
+        font-size: 15px;
+      }
+      .bar button {
+        font: inherit;
+        padding: 6px 14px;
+        border-radius: 999px;
+        border: 1px solid #5b5f6b;
+        background: #2b2e36;
+        color: inherit;
+        cursor: pointer;
+      }
+      .bar button[aria-pressed='true'] {
+        background: #c8102e;
+        border-color: #c8102e;
+      }
+      .note {
+        color: #a9acb6;
+      }
+      .room {
+        flex: 1 1 auto;
+        min-height: 0;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0 16px 16px;
+      }
+      /* The display's own frame (bezel); its size is set from the window by the script. */
+      .bezel {
+        position: relative;
+        padding: 10px;
+        border-radius: 14px;
+        background: #050506;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+      }
+      .glass {
+        position: relative;
+        overflow: hidden;
+        background: #fff;
+      }
+      iframe {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 2160px;
+        height: 3840px;
+        border: 0;
+        transform-origin: 0 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="bar">
+      <strong id="title">จอจำลอง 3840 × 2160 หมุน 90° (2160 × 3840)</strong>
+      <button type="button" id="turn">หมุนจอ (แนวตั้ง/แนวนอน)</button>
+      <span>
+        เปิด:
+        <button type="button" data-src="/booth" aria-pressed="true">หน้าถ่ายรูป เริ่มจากหน้ากด Start (งานที่ Activate)</button>
+        <button type="button" data-src="/admin/test" aria-pressed="false">Test booth (เลือกงานได้)</button>
+      </span>
+      <button type="button" id="reload">โหลดใหม่</button>
+      <label><input type="checkbox" id="fakeCamera" checked /> กล้องจำลอง 4K</label>
+      <span class="note" id="scale"></span>
+    </div>
+    <div class="room" id="room">
+      <div class="bezel">
+        <div class="glass" id="glass">
+          <iframe id="screen" title="Booth screen 2160 x 3840" allow="camera; fullscreen" src="/booth"></iframe>
+        </div>
+      </div>
+    </div>
+    <script>
+      let WIDTH = 2160
+      let HEIGHT = 3840
+      const room = document.getElementById('room')
+      const glass = document.getElementById('glass')
+      const screen = document.getElementById('screen')
+      const label = document.getElementById('scale')
+
+      function fit() {
+        const style = getComputedStyle(room)
+        const roomWidth = room.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 20
+        const roomHeight = room.clientHeight - parseFloat(style.paddingBottom) - 20
+        const scale = Math.max(0.05, Math.min(roomWidth / WIDTH, roomHeight / HEIGHT))
+        glass.style.width = `${WIDTH * scale}px`
+        glass.style.height = `${HEIGHT * scale}px`
+        screen.style.width = `${WIDTH}px`
+        screen.style.height = `${HEIGHT}px`
+        screen.style.transform = `scale(${scale})`
+        label.textContent = `ย่อให้พอดีจอคอม: ${Math.round(scale * 100)}%`
+      }
+      // The room changes size with the window (and with the bar above it wrapping): refit then.
+      new ResizeObserver(fit).observe(room)
+      fit()
+
+      for (const button of document.querySelectorAll('[data-src]')) {
+        button.addEventListener('click', () => {
+          for (const other of document.querySelectorAll('[data-src]')) {
+            other.setAttribute('aria-pressed', String(other === button))
+          }
+          screen.src = button.dataset.src
+        })
+      }
+      // A stand-in 4K camera for the booth inside, for a browser that may not use the real one
+      // (the camera picture is drawn here: a moving colour field with a clock).
+      const fakeCamera = document.getElementById('fakeCamera')
+      function useFakeCamera() {
+        const inner = screen.contentWindow
+        if (!fakeCamera.checked || !inner?.navigator?.mediaDevices) return
+        const canvas = inner.document.createElement('canvas')
+        canvas.width = 3840
+        canvas.height = 2160
+        const paint = canvas.getContext('2d')
+        const draw = () => {
+          const t = Date.now() / 1000
+          const fill = paint.createLinearGradient(0, 0, 3840, 2160)
+          fill.addColorStop(0, `hsl(${(t * 20) % 360} 60% 45%)`)
+          fill.addColorStop(1, `hsl(${(t * 20 + 120) % 360} 60% 60%)`)
+          paint.fillStyle = fill
+          paint.fillRect(0, 0, 3840, 2160)
+          paint.fillStyle = 'rgba(255,255,255,0.85)'
+          paint.beginPath()
+          paint.arc(1920 + Math.sin(t) * 900, 1080, 360, 0, Math.PI * 2)
+          paint.fill()
+          paint.fillStyle = '#fff'
+          paint.font = 'bold 200px sans-serif'
+          paint.textAlign = 'center'
+          paint.fillText('กล้องจำลอง 4K  ' + new Date().toLocaleTimeString(), 1920, 1950)
+        }
+        draw()
+        inner.setInterval(draw, 66)
+        const stream = canvas.captureStream(15)
+        inner.navigator.mediaDevices.getUserMedia = async () => stream.clone()
+        inner.navigator.mediaDevices.enumerateDevices = async () => [
+          { kind: 'videoinput', deviceId: 'simulated', label: 'กล้องจำลอง 4K', groupId: 'simulated' },
+        ]
+      }
+      screen.addEventListener('load', useFakeCamera)
+      fakeCamera.addEventListener('change', () => screen.contentWindow?.location.reload())
+
+      // The same 4K screen standing upright (2160 x 3840) or lying flat (3840 x 2160).
+      document.getElementById('turn').addEventListener('click', () => {
+        ;[WIDTH, HEIGHT] = [HEIGHT, WIDTH]
+        document.getElementById('title').textContent =
+          WIDTH < HEIGHT ? 'จอจำลอง 3840 × 2160 หมุน 90° (2160 × 3840)' : 'จอจำลอง 3840 × 2160 แนวนอน'
+        fit()
+      })
+
+      document.getElementById('reload').addEventListener('click', () => {
+        screen.contentWindow?.location.reload()
+      })
+    </script>
+  </body>
+</html>

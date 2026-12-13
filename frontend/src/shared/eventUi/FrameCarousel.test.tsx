@@ -67,6 +67,32 @@ function scrollToSlide(index: number) {
 }
 
 describe('FrameCarousel (participants)', () => {
+  it('distinguishes both 2×6 layouts when the booth offers them together', async () => {
+    const single = frame('e', 'Love strip', {
+      ...STRIP, template_key: 'strip_2x6_single', captures: 3, output_label: null,
+    })
+    renderCarousel({ frames: [...FRAMES, single] })
+    expect(screen.getByRole('tab', { name: '2×6 · 6 shots' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: '2×6 · 3 shots' }))
+    expect(slides()).toHaveLength(1)
+    expect(within(currentSlide()).getByText('Love strip')).toBeInTheDocument()
+  })
+
+  it('shows every Christmas frame together under one Christmas tab', async () => {
+    const peek = frame('x1', 'Christmas Santa Peek', {
+      template_key: 'xmas_santa_peek', layout_label: '2.5×6', captures: 2, output_label: null,
+    })
+    const cane = frame('x2', 'Christmas Candy Cane', {
+      template_key: 'xmas_candy_cane', layout_label: '3×6', captures: 4, output_label: null,
+    })
+    renderCarousel({ frames: [...FRAMES, peek, cane] })
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'All', '3×4', '4×6', '2×6', 'Christmas',
+    ])
+    await userEvent.click(screen.getByRole('tab', { name: 'Christmas' }))
+    expect(slides()).toHaveLength(2)
+  })
+
   it('shows one frame at a time, not a grid of cards', () => {
     renderCarousel()
     expect(screen.queryByRole('list', { name: 'Frames' })).toBeNull() // the old grid is gone

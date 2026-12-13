@@ -23,7 +23,7 @@
   padding: 0 16px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.22);
-  background-color: rgba(255, 255, 255, 0.06);
+  background-color: var(--pb-color-border);
   color: var(--pb-color-muted);
   font: inherit;
   font-size: 15px;
@@ -38,7 +38,7 @@
 }
 
 .pill:hover:not(:disabled) {
-  background-color: rgba(255, 255, 255, 0.12);
+  background-color: var(--pb-color-border);
   color: var(--pb-color-text);
 }
 
@@ -55,7 +55,7 @@
 
 .pill:focus-visible,
 .iconButton:focus-visible {
-  outline: 3px solid var(--pb-color-dummy);
+  outline: 3px solid var(--pb-color-sandbox);
   outline-offset: 2px;
 }
 
@@ -67,7 +67,7 @@
 }
 
 .pillPrimary:hover:not(:disabled) {
-  background-color: #3c7ce3;
+  background-color: #9e3f25;
   color: #ffffff;
 }
 
@@ -85,7 +85,7 @@
   height: 44px;
   padding: 0;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid var(--pb-color-border);
   background-color: rgba(255, 255, 255, 0.05);
   color: var(--pb-color-text);
   cursor: pointer;
@@ -140,7 +140,7 @@
   width: 46px;
   height: 26px;
   border-radius: 999px;
-  background-color: rgba(255, 255, 255, 0.18);
+  background-color: var(--pb-color-border);
   border: 1px solid rgba(255, 255, 255, 0.28);
   transition:
     background-color 140ms ease,
@@ -171,7 +171,7 @@
 }
 
 .switchInput:focus-visible + .track {
-  outline: 3px solid var(--pb-color-dummy);
+  outline: 3px solid var(--pb-color-sandbox);
   outline-offset: 2px;
 }
 

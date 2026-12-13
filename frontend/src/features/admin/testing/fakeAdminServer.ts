@@ -62,6 +62,10 @@ interface BoothVisit {
   countdown_seconds: number
   mirror: boolean
   retake_mode: string
+  retakes_per_photo: number
+  retake_limit: string
+  shot_advance: string
+  decorate_seconds: number
   inactivity_timeout_s: number
   expected_captures: number
   taken: number
@@ -198,8 +202,9 @@ export class FakeAdminServer {
     error: null as string | null,
     event_folders: {} as Record<string, string>,
   }
+  brand = { name: 'APOE', tagline: 'PHOTOBOOTH' }
   systemDetails: SystemDetails = {
-    instance: 'dummy',
+    instance: 'sandbox',
     profile: 'dev',
     app_version: '0.1.0',
     api_version: 1,
@@ -323,6 +328,10 @@ export class FakeAdminServer {
       countdown_seconds: profile.settings.countdown_seconds,
       mirror: profile.settings.mirror,
       retake_mode: profile.settings.retake_mode,
+      retakes_per_photo: profile.settings.retakes_per_photo,
+      retake_limit: profile.settings.retake_limit,
+      shot_advance: profile.settings.shot_advance,
+      decorate_seconds: profile.settings.decorate_seconds,
       inactivity_timeout_s: profile.settings.inactivity_timeout_s,
       expected_captures: 0,
       taken: 0,
@@ -354,6 +363,15 @@ export class FakeAdminServer {
         mirror: true,
         inactivity_timeout_s: 120,
         retake_mode: 'per_photo',
+        retakes_per_photo: 2,
+        retake_limit: 'per_photo',
+        shot_advance: 'first',
+        decorate_seconds: 300,
+        hidden_frames: [],
+        footer_mode: 'text',
+        footer_text: 'a Place on earth .',
+        footer_logo_asset_id: null,
+        footer_height_pct: 10,
         delivery_mode: 'local_link',
         ...settings,
       },
@@ -525,6 +543,11 @@ export class FakeAdminServer {
     }
     if (path === '/api/admin/drive' && method === 'GET') {
       return this.signedIn ? json(this.driveStatus) : json({ detail: 'admin login required' }, 401)
+    }
+    if (path === '/api/admin/brand' && method === 'PUT') {
+      if (!this.signedIn) return json({ detail: 'admin login required' }, 401)
+      this.brand = JSON.parse(String(init?.body)) as { name: string; tagline: string }
+      return json(this.brand)
     }
     if (path === '/api/admin/system' && method === 'GET') {
       return this.signedIn ? json(this.systemDetails) : json({ detail: 'admin login required' }, 401)

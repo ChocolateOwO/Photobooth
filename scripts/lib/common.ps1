@@ -1,4 +1,4 @@
-# Shared helpers for Photobooth Dummy scripts (Windows PowerShell 5.1 compatible, ASCII only).
+# Shared helpers for Photobooth Sandbox scripts (Windows PowerShell 5.1 compatible, ASCII only).
 # Paths are derived from this file's location, so Thai characters in the checkout path are never typed.
 
 Set-StrictMode -Version Latest
@@ -19,16 +19,16 @@ function Clear-PhotoboothEnvironment {
 }
 
 function Use-IsolatedPlaywrightBrowsers {
-    # Photobooth's Playwright browsers live in Dummy runtime storage, never in the shared user cache.
+    # Photobooth's Playwright browsers live in Sandbox runtime storage, never in the shared user cache.
     $path = Join-Path $script:InstanceRoot 'data\playwright-browsers'
     New-Item -ItemType Directory -Force -Path $path | Out-Null
     $env:PLAYWRIGHT_BROWSERS_PATH = $path
     return $path
 }
 
-function Assert-DummyLayout {
-    if ((Split-Path -Leaf $script:InstanceRoot) -ne 'Dummy') {
-        throw "Refusing to run: expected <project>\Dummy\app layout, got $($script:AppRoot)"
+function Assert-SandboxLayout {
+    if ((Split-Path -Leaf $script:InstanceRoot) -ne 'Sandbox') {
+        throw "Refusing to run: expected <project>\Sandbox\app layout, got $($script:AppRoot)"
     }
 }
 
@@ -188,12 +188,12 @@ function Wait-HttpOk {
 }
 
 function Get-NextMilestoneNumber {
-    # Next unused dummy-patch number as a three-digit string. Integer arithmetic only:
+    # Next unused sandbox-patch number as a three-digit string. Integer arithmetic only:
     # Measure-Object -Maximum returns a Double, which the D3 format specifier rejects.
     param([Parameter(Mandatory)] [string] $Repo)
     [int] $max = 0
-    foreach ($tag in @(& git -C $Repo tag --list 'dummy-patch-*')) {
-        if ($tag -match '^dummy-patch-(\d{3})-') {
+    foreach ($tag in @(& git -C $Repo tag --list 'sandbox-patch-*')) {
+        if ($tag -match '^sandbox-patch-(\d{3})-') {
             [int] $n = [int] $Matches[1]
             if ($n -gt $max) { $max = $n }
         }
@@ -316,7 +316,7 @@ function Stop-RecordedProcesses {
 
 function Save-ProcessRecord {
     # Publishes the record atomically; an empty list removes it.
-    param([Parameter(Mandatory)] [string] $Path, [object[]] $Entries, [string] $Commit = '', [string] $Instance = 'dummy')
+    param([Parameter(Mandatory)] [string] $Path, [object[]] $Entries, [string] $Commit = '', [string] $Instance = 'sandbox')
     $list = @($Entries | Where-Object { $null -ne $_ })
     if ($list.Count -eq 0) {
         if (Test-Path -LiteralPath $Path) { Remove-Item -LiteralPath $Path }
@@ -337,12 +337,12 @@ function Save-ProcessRecord {
 function Invoke-TrackedStartup {
     # Runs $Body with a $start scriptblock that launches and immediately records each child.
     # Any failure (launch, identity, record write, readiness) stops every verified child started so
-    # far; unverifiable survivors stay in the record for stop-dummy.ps1.
+    # far; unverifiable survivors stay in the record for stop-sandbox.ps1.
     param(
         [Parameter(Mandatory)] [string] $RecordPath,
         [Parameter(Mandatory)] [scriptblock] $Body,
         [string] $Commit = '',
-        [string] $Instance = 'dummy'
+        [string] $Instance = 'sandbox'
     )
     $tracked = New-Object System.Collections.Generic.List[object]
     $start = {
@@ -353,7 +353,7 @@ function Invoke-TrackedStartup {
             ArgumentList     = $ArgumentList
             WorkingDirectory = $WorkingDirectory
             PassThru         = $true
-            WindowStyle      = 'Minimized'
+            WindowStyle      = 'Hidden'
         }
         if ($StdOut) { $startArgs.RedirectStandardOutput = $StdOut }
         if ($StdErr) { $startArgs.RedirectStandardError = $StdErr }

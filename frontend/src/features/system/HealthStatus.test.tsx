@@ -13,7 +13,7 @@ function jsonResponse(body: unknown, status = 200): Response {
   })
 }
 
-function renderWith(fetcher: Fetcher, expected: 'dummy' | 'main' = 'dummy') {
+function renderWith(fetcher: Fetcher, expected: 'sandbox' | 'main' = 'sandbox') {
   return render(
     <App apiClient={createApiClient(fetcher)}>
       <HealthStatus expectedInstance={expected} />
@@ -24,7 +24,7 @@ function renderWith(fetcher: Fetcher, expected: 'dummy' | 'main' = 'dummy') {
 describe('HealthStatus', () => {
   it('shows API OK for a healthy API of the same instance', async () => {
     const fetcher = vi.fn<Fetcher>(async () =>
-      jsonResponse({ status: 'ok', instance: 'dummy', database: 'ok' }),
+      jsonResponse({ status: 'ok', instance: 'sandbox', database: 'ok' }),
     )
     renderWith(fetcher)
     expect(await screen.findByText('API OK')).toBeInTheDocument()
@@ -44,14 +44,14 @@ describe('HealthStatus', () => {
   })
 
   it('shows API ERROR when database is down', async () => {
-    renderWith(async () => jsonResponse({ status: 'error', instance: 'dummy', database: 'error' }))
+    renderWith(async () => jsonResponse({ status: 'error', instance: 'sandbox', database: 'error' }))
     expect(await screen.findByText('API ERROR')).toBeInTheDocument()
   })
 
   it('refuses to show OK when the API belongs to another instance', async () => {
     renderWith(async () => jsonResponse({ status: 'ok', instance: 'main', database: 'ok' }))
     expect(
-      await screen.findByText('INSTANCE MISMATCH: UI is dummy, API is main'),
+      await screen.findByText('INSTANCE MISMATCH: UI is sandbox, API is main'),
     ).toBeInTheDocument()
     expect(screen.queryByText('API OK')).not.toBeInTheDocument()
   })
@@ -60,7 +60,7 @@ describe('HealthStatus', () => {
     let healthy = false
     renderWith(async () =>
       healthy
-        ? jsonResponse({ status: 'ok', instance: 'dummy', database: 'ok' })
+        ? jsonResponse({ status: 'ok', instance: 'sandbox', database: 'ok' })
         : jsonResponse({}, 500),
     )
     expect(await screen.findByText('API ERROR')).toBeInTheDocument()

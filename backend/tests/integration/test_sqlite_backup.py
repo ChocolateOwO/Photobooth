@@ -14,7 +14,7 @@ from photobooth.core.migrations import Migrator
 from photobooth.core.sqlite_backup import SqliteBackupService
 
 
-def _prepare(db: Path, instance: str = "dummy") -> None:
+def _prepare(db: Path, instance: str = "sandbox") -> None:
     Migrator(db).upgrade("head")
     with sqlite3.connect(db) as conn:
         conn.execute("INSERT INTO app_meta (key, value) VALUES ('instance', ?)", (instance,))
@@ -46,7 +46,7 @@ def test_backup_contains_uncheckpointed_wal_rows(thai_root: Path) -> None:
         assert naive_rows < 50
 
         service = SqliteBackupService(thai_root / "backups")
-        record = service.create_backup(db, "dummy")
+        record = service.create_backup(db, "sandbox")
     finally:
         writer.close()
 
@@ -54,11 +54,9 @@ def test_backup_contains_uncheckpointed_wal_rows(thai_root: Path) -> None:
     assert backup.is_file()
     assert "ทดสอบ" in record.path
     assert record.integrity == "ok"
-    assert record.alembic_revision == "0012_policy_per_event"
-    assert record.instance == "dummy"
-    assert backup.name.startswith("dummy-") and backup.name.endswith(
-        "-0012_policy_per_event.sqlite"
-    )
+    assert record.alembic_revision == "0020_retake_limit"
+    assert record.instance == "sandbox"
+    assert backup.name.startswith("sandbox-") and backup.name.endswith("-0020_retake_limit.sqlite")
     assert not backup.with_name(backup.name + "-wal").exists()
     with sqlite3.connect(backup) as conn:
         rows = conn.execute("SELECT COUNT(*) FROM app_meta WHERE key LIKE 'row-%'").fetchone()[0]
@@ -74,7 +72,7 @@ def test_backup_refuses_other_instance(thai_root: Path) -> None:
     _prepare(db, instance="main")
     service = SqliteBackupService(thai_root / "backups")
     with pytest.raises(BackupError, match="instance mismatch"):
-        service.create_backup(db, "dummy")
+        service.create_backup(db, "sandbox")
     assert not list((thai_root / "backups").glob("*.sqlite*"))
 
 
@@ -82,16 +80,16 @@ def test_verify_rejects_corrupt_backup(thai_root: Path) -> None:
     db = thai_root / "x.sqlite"
     _prepare(db)
     service = SqliteBackupService(thai_root / "backups")
-    record = service.create_backup(db, "dummy")
+    record = service.create_backup(db, "sandbox")
     path = Path(record.path)
     data = bytearray(path.read_bytes())
     for i in range(1024, min(len(data), 4096)):
         data[i] = 0xFF
     path.write_bytes(bytes(data))
     with pytest.raises((BackupError, sqlite3.DatabaseError)):
-        service.verify(path, "dummy")
+        service.verify(path, "sandbox")
 
 
 def test_backup_of_missing_database_fails(thai_root: Path) -> None:
     with pytest.raises(BackupError, match="not found"):
-        SqliteBackupService(thai_root / "b").create_backup(thai_root / "nope.sqlite", "dummy")
+        SqliteBackupService(thai_root / "b").create_backup(thai_root / "nope.sqlite", "sandbox")

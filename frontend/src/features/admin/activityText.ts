@@ -40,7 +40,13 @@ const LAYOUT_NAMES: Record<string, string> = {
 /** A layout as organizers know it ("2×6"), from the template key the server records. */
 export function layoutName(key: string | null | undefined): string {
   if (!key) return '—'
-  return LAYOUT_NAMES[key] ?? key
+  if (LAYOUT_NAMES[key]) return LAYOUT_NAMES[key]
+  if (key.startsWith('xmas_')) {
+    // "xmas_santa_peek" -> "Christmas Santa Peek"
+    const words = key.slice(5).split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    return ['Christmas', ...words].join(' ')
+  }
+  return key
 }
 
 const STATE_NAMES: Record<string, string> = {

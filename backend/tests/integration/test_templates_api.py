@@ -11,11 +11,15 @@ from PIL import Image
 from photobooth.modules.templates.imaging import SLOT_FILL
 
 
-def test_list_returns_three_templates_with_links(kiosk_client: TestClient) -> None:
+def test_list_returns_the_templates_with_links(kiosk_client: TestClient) -> None:
     response = kiosk_client.get("/api/templates")
     assert response.status_code == 200
     body = response.json()
-    assert [t["key"] for t in body] == ["print_3x4", "print_4x6", "strip_2x6"]
+    keys = [t["key"] for t in body]
+    standard = ["print_3x4", "print_4x6", "strip_2x6", "strip_2x6_single"]
+    # The standard sizes come first; added sizes (events, uploads) follow and may grow.
+    assert keys[: len(standard)] == standard
+    assert len(keys) == len(set(keys))
     strip = body[2]
     assert strip["links"] == {
         "spec": "/api/templates/strip_2x6?version=1",
@@ -162,3 +166,35 @@ def test_sample_render_endpoint(kiosk_client: TestClient) -> None:
 def test_template_routes_are_read_only(kiosk_client: TestClient) -> None:
     assert kiosk_client.post("/api/templates/strip_2x6").status_code == 405
     assert kiosk_client.delete("/api/templates/strip_2x6").status_code == 405
+
+
+def _every_size() -> list[str]:
+    """Every packaged photo size, so a size added later is tested without editing this file."""
+    from photobooth.modules.templates.repository import JsonTemplateRepository
+
+    return sorted(t.key for t in JsonTemplateRepository().all())
+
+
+@pytest.mark.parametrize("key", _every_size())
+def test_every_size_serves_its_spec_blank_guide_and_samples(
+    kiosk_client: TestClient, key: str
+) -> None:
+    spec = kiosk_client.get(f"/api/templates/{key}").json()
+    size = (spec["width_px"], spec["height_px"])
+    assert len(spec["slots"]) == spec["photos_per_output"]
+
+    blank = _png(kiosk_client.get(f"/api/templates/{key}/blank.png").content)
+    assert blank.size == size and blank.mode == "RGBA"
+    assert blank.getextrema()[3] == (0, 0)
+
+    guide = _png(kiosk_client.get(f"/api/templates/{key}/guide.png").content).convert("RGBA")
+    assert guide.size == size
+    for slot in spec["slots"]:
+        inner = (slot["x"] + slot["w"] // 5, slot["y"] + slot["h"] // 8)
+        assert guide.getpixel(inner) == SLOT_FILL, (key, slot["index"])
+
+    assert len(spec["links"]["sample_jpgs"]) == spec["outputs_per_session"]
+    for link in spec["links"]["sample_jpgs"]:
+        response = kiosk_client.get(link)
+        assert response.status_code == 200, (key, link)
+        assert _png(response.content).size == size

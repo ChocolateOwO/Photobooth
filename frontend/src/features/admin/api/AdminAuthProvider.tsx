@@ -7,7 +7,7 @@ import { ADMIN_QUERY_ROOT } from './queryKeys'
 
 export type AdminAuthStatus =
   | 'checking'
-  | 'not-paired' // this browser has no kiosk device key: pair first (scripts\run-dummy.ps1 -PairOnly)
+  | 'not-paired' // this browser has no kiosk device key: pair first (scripts\run-sandbox.ps1 -PairOnly)
   | 'signed-out'
   | 'expired' // was signed in; the server no longer accepts the session
   | 'signed-in'

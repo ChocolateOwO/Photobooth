@@ -16,7 +16,7 @@ _BACKUP = textwrap.dedent(
     import sys
     from pathlib import Path
     from photobooth.core.sqlite_backup import SqliteBackupService
-    SqliteBackupService(Path(sys.argv[2])).create_backup(Path(sys.argv[1]), "dummy")
+    SqliteBackupService(Path(sys.argv[2])).create_backup(Path(sys.argv[1]), "sandbox")
     """
 )
 
@@ -25,7 +25,7 @@ def test_parallel_backups_keep_every_ledger_entry(thai_root: Path) -> None:
     db = thai_root / "db" / "photobooth.sqlite"
     Migrator(db).upgrade("head")
     with sqlite3.connect(db) as conn:
-        conn.execute("INSERT INTO app_meta (key, value) VALUES ('instance', 'dummy')")
+        conn.execute("INSERT INTO app_meta (key, value) VALUES ('instance', 'sandbox')")
     backups = thai_root / "backups"
 
     workers = 6
@@ -36,7 +36,7 @@ def test_parallel_backups_keep_every_ledger_entry(thai_root: Path) -> None:
     assert [p.wait(timeout=120) for p in processes] == [0] * workers
 
     ledger = json.loads((backups / "BACKUPS.json").read_text(encoding="utf-8"))
-    files = sorted(backups.glob("dummy-*.sqlite"))
+    files = sorted(backups.glob("sandbox-*.sqlite"))
     assert len(files) == workers
     assert len(ledger) == workers
     assert {entry["path"] for entry in ledger} == {str(f) for f in files}

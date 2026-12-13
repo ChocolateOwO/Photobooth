@@ -19,3 +19,8 @@ class VersionResponse(BaseModel):
     instance: str
     schema_revision: str | None
     git_commit: str | None
+
+
+class BrandResponse(BaseModel):
+    name: str
+    tagline: str

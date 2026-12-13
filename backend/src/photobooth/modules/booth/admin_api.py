@@ -35,6 +35,13 @@ ProfileId = Annotated[
 def test_menu(profile_id: ProfileId, booth: Service) -> FrameMenuResponse:
     """The booth screens of a saved profile, exactly as a guest would see them."""
     try:
-        return FrameMenuResponse.of(booth.menu(profile_id))
+        menu = FrameMenuResponse.of(booth.menu(profile_id))
     except NoActiveEventError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    # The guest preview route only serves frames of the *active* event, so a profile that is
+    # tried without being activated would show no previews. The admin preview renders the same
+    # sample (output 1) for any frame, and this route already requires an admin session.
+    for frame in menu.frames:
+        version = frame.preview_url.partition("?")[2]
+        frame.preview_url = f"/api/admin/frames/{frame.id}/preview/1.jpg?{version}"
+    return menu

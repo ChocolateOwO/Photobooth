@@ -217,13 +217,16 @@
   flex-direction: column;
   gap: 8px;
   max-height: 80%;
-  overflow: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
   z-index: 2;
 }
 
 .dot {
   width: 14px;
   height: 14px;
+  flex: none;
   padding: 0;
   border-radius: 50%;
   border: 2px solid var(--ev-input-border);

@@ -75,6 +75,16 @@
   background-color: var(--ev-surface);
 }
 
+/* The light: on from the first photo's countdown until the last photo is taken (a steady glow
+   around the camera that lights the guests' faces). It going out says the photos are done. */
+.frame[data-lit] {
+  box-shadow:
+    0 0 0 3px white,
+    0 0 0 min(3cqw, 3cqh) white,
+    0 0 min(10cqw, 10cqh) min(5cqw, 5cqh) color-mix(in srgb, white 85%, transparent);
+  transition: box-shadow 200ms ease-out;
+}
+
 /* The stored photo is never flipped; what is shown follows the print's mirror setting. */
 .preview[data-mirrored],
 .big[data-mirrored] {
@@ -109,11 +119,13 @@
   pointer-events: none;
 }
 
-.flash {
+/* "Start" for the next photo, when the event asks the guest to press it before each one. */
+.startShot {
   position: absolute;
-  inset: 0;
-  background-color: var(--ev-heading);
-  opacity: 0.85;
+  bottom: 8%;
+  min-width: 40%;
+  font-size: clamp(20px, 4cqh, 44px);
+  padding: 0.6em 1.6em;
 }
 
 .working {

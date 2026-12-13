@@ -14,9 +14,21 @@ import styles from './FinishDialog.module.css'
 interface FinishDialogProps {
   onKeep: () => void
   onFinish: () => void
+  /** The same question on another screen (the take-home screen asks before Done). */
+  title?: string
+  text?: string
+  finishLabel?: string
+  keepLabel?: string
 }
 
-export function FinishDialog({ onKeep, onFinish }: FinishDialogProps) {
+export function FinishDialog({
+  onKeep,
+  onFinish,
+  title = 'Finish your photos?',
+  text = "Your photos will be made just as you see them. You can't change them after this.",
+  finishLabel = 'Make my photos',
+  keepLabel = 'Keep decorating',
+}: FinishDialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
   const textId = useId()
@@ -66,17 +78,17 @@ export function FinishDialog({ onKeep, onFinish }: FinishDialogProps) {
         }}
       >
         <h2 id={titleId} className={styles.title}>
-          Finish your photos?
+          {title}
         </h2>
         <p id={textId} className={styles.text}>
-          Your photos will be made just as you see them. You can&apos;t change them after this.
+          {text}
         </p>
         <div className={styles.actions}>
           <EventButton variant="primary" data-autofocus="" onClick={onFinish}>
-            Make my photos
+            {finishLabel}
           </EventButton>
           <EventButton variant="secondary" onClick={onKeep}>
-            Keep decorating
+            {keepLabel}
           </EventButton>
         </div>
       </div>

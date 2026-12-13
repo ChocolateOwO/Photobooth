@@ -12,7 +12,7 @@ from photobooth.core.migrations import Migrator
 def _init_env(root: Path) -> Path:
     env = root / "config" / "photobooth.env"
     args = [
-        "init-env", "--instance", "dummy", "--profile", "test", "--instance-root", str(root),
+        "init-env", "--instance", "sandbox", "--profile", "test", "--instance-root", str(root),
         "--output", str(env), "--kiosk-port", "18111", "--delivery-port", "18113",
         "--delivery-host", "127.0.0.1",
     ]  # fmt: skip

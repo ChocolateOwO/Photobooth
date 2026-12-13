@@ -137,7 +137,7 @@ def test_themes_require_a_paired_device_an_admin_and_csrf(
         ).status_code
         == 403
     )
-    kiosk_client.cookies.delete("pb_admin_dummy", path="/api/admin")
+    kiosk_client.cookies.delete("pb_admin_sandbox", path="/api/admin")
     assert kiosk_client.get(BASE).status_code == 401
     assert (
         kiosk_client.post(

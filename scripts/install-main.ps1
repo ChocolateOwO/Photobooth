@@ -1,16 +1,16 @@
-# First Main install (release-001), run from the Dummy checkout: Dummy\app\scripts\install-main.ps1.
-# Builds <project>\Main from one approved Dummy milestone, never from the working tree:
+# First Main install (release-001), run from the Sandbox checkout: Sandbox\app\scripts\install-main.ps1.
+# Builds <project>\Main from one approved Sandbox milestone, never from the working tree:
 #   1. verify the source: the annotated tag records the approval, the manual test and the hash of
 #      the passed verify record of that exact commit; the patch folder's checksum list is complete
 #      and matches; the manifest and the bundle name the same tag and commit;
-#   2. clone Dummy\app into Main\app on branch `main` at that commit (remote `dummy-remote`);
+#   2. clone Sandbox\app into Main\app on branch `main` at that commit (remote `sandbox-remote`);
 #   3. Python 3.13 venv from the exact lock, frontend from package-lock with the Main badge setting;
 #   4. Main env (instance main, profile prod, kiosk 127.0.0.1:8121 serving the built screens,
 #      delivery 8123), a new empty database migrated to head and stamped `main`, a new admin
-#      password typed by the operator (never copied from Dummy);
+#      password typed by the operator (never copied from Sandbox);
 #   5. start once (recorded like run-main.ps1), check health, version, the screens, the delivery
 #      listener and pairing, and stop it again by its recorded identity.
-# Nothing of Dummy's data, settings, photos or passwords is copied. Any failure stops the process it
+# Nothing of Sandbox's data, settings, photos or passwords is copied. Any failure stops the process it
 # started and moves the half-built folder aside to Main.failed-<stamp> (nothing is deleted, nothing
 # else is touched); if the process can not be stopped, the folder stays and the report says why.
 #
@@ -23,8 +23,6 @@
 #                a passed (or not required) manual test. The owner's local evidence (the verify
 #                record, whose hash the tag carries, and the patch folder) is not part of a clone
 #                and is not asked for. Everything else is the same as the real install.
-#   -AskAdminPassword  type your own admin password (12+ characters, twice) instead of the factory
-#                login admin / admin123 (change it in Admin after the first sign-in).
 #   -AdminPasswordStdin  read the new admin password from the first line of standard input instead
 #                of asking twice at the keyboard (for unattended rehearsals; never stored).
 [CmdletBinding()]
@@ -35,18 +33,17 @@ param(
     [string] $MainRoot,
     [switch] $Rehearsal,
     [switch] $KeepRunning,
-    [switch] $AdminPasswordStdin,
-    [switch] $AskAdminPassword
+    [switch] $AdminPasswordStdin
 )
 
 . (Join-Path $PSScriptRoot 'lib\common.ps1')
-Assert-DummyLayout
+Assert-SandboxLayout
 Clear-PhotoboothEnvironment
 Clear-GitEnvironment
 
 $kioskPort = 8121
 $deliveryPort = 8123
-$dummyApp = $script:AppRoot
+$sandboxApp = $script:AppRoot
 $project = $script:ProjectRoot
 $realMain = [System.IO.Path]::GetFullPath((Join-Path $project 'Main'))
 $marker = '-m photobooth serve --env-file'
@@ -91,7 +88,7 @@ else {
     if (-not $MainRoot.Equals($realMain, [System.StringComparison]::OrdinalIgnoreCase)) {
         throw "The real install goes to $realMain only"
     }
-    if (-not $Tag -and -not $Release) { throw 'The real install needs -Tag <approved dummy-patch tag>' }
+    if (-not $Tag -and -not $Release) { throw 'The real install needs -Tag <approved sandbox-patch tag>' }
 }
 if ((Test-Path -LiteralPath $MainRoot) -and @(Get-ChildItem -LiteralPath $MainRoot -Force).Count -gt 0) {
     throw "$MainRoot exists and is not empty: the first install only goes into an empty folder"
@@ -104,17 +101,17 @@ foreach ($port in $kioskPort, $deliveryPort) {
 Write-Stage 'source commit and artifacts'
 if ($Release) {
     # A published release: the annotated tag in this clone is the evidence (the README install).
-    if ($Release -notmatch '^dummy-patch-\d{3}-[a-z0-9-]+$') { throw "Not a milestone tag: $Release" }
-    $releaseObject = "$(& git -C $dummyApp rev-parse --verify --quiet "refs/tags/$Release")".Trim()
+    if ($Release -notmatch '^sandbox-patch-\d{3}-[a-z0-9-]+$') { throw "Not a milestone tag: $Release" }
+    $releaseObject = "$(& git -C $sandboxApp rev-parse --verify --quiet "refs/tags/$Release")".Trim()
     if (-not $releaseObject) { throw "Tag $Release is not in this clone (git fetch --tags)" }
-    if ("$(Invoke-Git $dummyApp @('cat-file', '-t', $releaseObject))".Trim() -ne 'tag') { throw "$Release is not an annotated tag" }
-    $releaseCommit = "$(Invoke-Git $dummyApp @('rev-parse', '--verify', "refs/tags/$Release^{commit}"))".Trim()
+    if ("$(Invoke-Git $sandboxApp @('cat-file', '-t', $releaseObject))".Trim() -ne 'tag') { throw "$Release is not an annotated tag" }
+    $releaseCommit = "$(Invoke-Git $sandboxApp @('rev-parse', '--verify', "refs/tags/$Release^{commit}"))".Trim()
     if ($Commit) {
-        $named = "$(& git -C $dummyApp rev-parse --verify --quiet "$Commit^{commit}")".Trim()
+        $named = "$(& git -C $sandboxApp rev-parse --verify --quiet "$Commit^{commit}")".Trim()
         if ($named -ne $releaseCommit) { throw "-Commit $Commit is not the commit of $Release" }
     }
     $evidence = @{}
-    foreach ($line in @(Invoke-Git $dummyApp @('tag', '-l', '--format=%(contents)', $Release))) {
+    foreach ($line in @(Invoke-Git $sandboxApp @('tag', '-l', '--format=%(contents)', $Release))) {
         if ("$line" -match '^(approved-commit|approval|manual-test|verify-record-sha256):\s*(.+)$') { $evidence[$Matches[1]] = $Matches[2].Trim() }
     }
     if ($evidence['approved-commit'] -ne $releaseCommit) { throw "$Release does not record $releaseCommit as the approved commit" }
@@ -125,8 +122,8 @@ if ($Release) {
     $Tag = $Release
     Write-Host "release $Release -> $releaseCommit ($($evidence['approval']); manual test $($evidence['manual-test']); verify record sha256 $($evidence['verify-record-sha256']))"
 }
-$full = & git -C $dummyApp rev-parse --verify --quiet "$Commit^{commit}"
-if ($LASTEXITCODE -ne 0 -or -not $full) { throw "Commit $Commit is not in $dummyApp" }
+$full = & git -C $sandboxApp rev-parse --verify --quiet "$Commit^{commit}"
+if ($LASTEXITCODE -ne 0 -or -not $full) { throw "Commit $Commit is not in $sandboxApp" }
 $full = "$full".Trim()
 if (-not $Release) {
     $record = Join-Path $script:InstanceRoot "data\verify\$full.json"
@@ -137,14 +134,14 @@ if (-not $Release) {
     Write-Host "verify record passed: $record (sha256 $recordHash)"
 }
 if ($Tag -and -not $Release) {
-    if ($Tag -notmatch '^dummy-patch-\d{3}-[a-z0-9-]+$') { throw "Not a milestone tag: $Tag" }
-    $tagObject = "$(Invoke-Git $dummyApp @('rev-parse', '--verify', "refs/tags/$Tag"))".Trim()
-    if ("$(Invoke-Git $dummyApp @('cat-file', '-t', $tagObject))".Trim() -ne 'tag') { throw "$Tag is not an annotated tag" }
-    $tagged = "$(Invoke-Git $dummyApp @('rev-parse', '--verify', "refs/tags/$Tag^{commit}"))".Trim()
+    if ($Tag -notmatch '^sandbox-patch-\d{3}-[a-z0-9-]+$') { throw "Not a milestone tag: $Tag" }
+    $tagObject = "$(Invoke-Git $sandboxApp @('rev-parse', '--verify', "refs/tags/$Tag"))".Trim()
+    if ("$(Invoke-Git $sandboxApp @('cat-file', '-t', $tagObject))".Trim() -ne 'tag') { throw "$Tag is not an annotated tag" }
+    $tagged = "$(Invoke-Git $sandboxApp @('rev-parse', '--verify', "refs/tags/$Tag^{commit}"))".Trim()
     if ($tagged -ne $full) { throw "Tag $Tag names $tagged, not $full" }
     # The approval evidence make-patch.ps1 writes into the tag (P13-R4).
     $evidence = @{}
-    foreach ($line in @(Invoke-Git $dummyApp @('tag', '-l', '--format=%(contents)', $Tag))) {
+    foreach ($line in @(Invoke-Git $sandboxApp @('tag', '-l', '--format=%(contents)', $Tag))) {
         if ("$line" -match '^(approved-commit|approval|manual-test|verify-record-sha256):\s*(.+)$') { $evidence[$Matches[1]] = $Matches[2].Trim() }
     }
     if ($evidence['approved-commit'] -ne $full) { throw "$Tag does not record $full as the approved commit" }
@@ -172,8 +169,8 @@ if ($Tag -and -not $Release) {
     if ($manifest.tag -ne $Tag -or $manifest.resulting_commit -ne $full) { throw "manifest.json does not name $Tag at $full" }
     if ("$($manifest.user_approval)" -notmatch '^approved \d{4}-\d{2}-\d{2}$') { throw 'manifest.json records no approval' }
     $bundle = Join-Path $patchDir "$Tag.bundle"
-    $null = Invoke-Git $dummyApp @('bundle', 'verify', $bundle)
-    $heads = @(Invoke-Git $dummyApp @('bundle', 'list-heads', $bundle, "refs/tags/$Tag"))
+    $null = Invoke-Git $sandboxApp @('bundle', 'verify', $bundle)
+    $heads = @(Invoke-Git $sandboxApp @('bundle', 'list-heads', $bundle, "refs/tags/$Tag"))
     if (-not ($heads | Where-Object { "$_" -eq "$tagObject refs/tags/$Tag" })) { throw "The bundle does not carry $Tag as $tagObject" }
     Write-Host "tag $Tag -> $full; approval, manual test, verify record, checksums, manifest and bundle verified"
 }
@@ -212,8 +209,8 @@ try {
     New-Item -ItemType Directory -Force -Path $MainRoot | Out-Null
     $created = $true
     $null = Assert-PlainPath -Path $MainRoot  # what was just made (or found empty) is a plain folder
-    # A full copy (no hard links into Dummy's object store), checked out explicitly into Main\app.
-    Invoke-Native 'git' @('clone', '--quiet', '--no-checkout', '--no-hardlinks', '--origin', 'dummy-remote', $dummyApp, $mainApp) $MainRoot
+    # A full copy (no hard links into Sandbox's object store), checked out explicitly into Main\app.
+    Invoke-Native 'git' @('clone', '--quiet', '--no-checkout', '--no-hardlinks', '--origin', 'sandbox-remote', $sandboxApp, $mainApp) $MainRoot
     $null = Assert-PlainPath -Path $mainApp
     # Main\app is the top of its own work tree with its own .git (relative answers: git prints
     # absolute Thai paths in a code page PowerShell 5.1 does not read back).
@@ -225,7 +222,7 @@ try {
     $head = "$(Invoke-Git $mainApp @('rev-parse', 'HEAD'))".Trim()
     if ($head -ne $full) { throw "Main\app is at $head, not $full" }
     if (Invoke-Git $mainApp @('status', '--porcelain', '--untracked-files=all')) { throw 'Main\app is not clean after checkout' }
-    Write-Host "Main\app on branch main at $head (remote dummy-remote = Dummy\app)"
+    Write-Host "Main\app on branch main at $head (remote sandbox-remote = Sandbox\app)"
 
     # ---- 3. dependencies and the screens ---------------------------------------------------------
     Write-Stage 'Python 3.13 environment from the exact lock'
@@ -240,7 +237,7 @@ try {
     Invoke-Native $python @((Join-Path $mainApp 'scripts\guards\python_lock.py'), 'check',
         '--pyproject', 'pyproject.toml', '--lock', 'requirements-dev.lock') $backend
 
-    Write-Stage 'screens (npm ci + build, no DUMMY badge)'
+    Write-Stage 'screens (npm ci + build, no SANDBOX badge)'
     $null = Use-Node24
     $frontend = Join-Path $mainApp 'frontend'
     Invoke-Native 'npm.cmd' @('ci', '--no-audit', '--no-fund') $frontend
@@ -272,24 +269,9 @@ try {
         # UTF-8 end to end, so a password with characters outside ASCII arrives as typed.
         Invoke-NativeWithLine -FilePath $python -Line $password -Arguments (@('-m', 'photobooth', 'admin-set-password') + $intent + @('--username', 'admin', '--password-stdin'))
     }
-    elseif ($AskAdminPassword) {
-        Write-Host 'Type the NEW Main admin password (12+ characters; not the Dummy one), twice:'
-        Invoke-Native $python (@('-m', 'photobooth', 'admin-set-password') + $intent + @('--username', 'admin')) $backend
-    }
     else {
-        # Factory login (user decision 2026-12-03): admin / admin123. Change it in Admin after sign-in.
-        # An older release tag has no --factory-default: then a random password is set and shown.
-        Push-Location $backend
-        try { $help = "$(& $python -m photobooth admin-set-password --help 2>&1)" } finally { Pop-Location }
-        if ($help -match 'factory-default') {
-            Invoke-Native $python (@('-m', 'photobooth', 'admin-set-password') + $intent + @('--factory-default')) $backend
-            Write-Host 'Admin login: admin / admin123 (the factory password; change it after the first sign-in).'
-        }
-        else {
-            $password = 'booth-' + [guid]::NewGuid().ToString('N')
-            Invoke-NativeWithLine -FilePath $python -Line $password -Arguments (@('-m', 'photobooth', 'admin-set-password') + $intent + @('--username', 'admin', '--password-stdin'))
-            Write-Host "Admin login: admin / $password (this release has no factory password; change it after the first sign-in)."
-        }
+        Write-Host 'Type the NEW Main admin password (12+ characters; not the Sandbox one), twice:'
+        Invoke-Native $python (@('-m', 'photobooth', 'admin-set-password') + $intent + @('--username', 'admin')) $backend
     }
 
     # ---- 5. first start and checks ----------------------------------------------------------------

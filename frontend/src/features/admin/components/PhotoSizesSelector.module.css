@@ -71,3 +71,73 @@
 .alertText {
   margin: 0 0 8px;
 }
+
+/* The frames of the chosen sizes, each one shown or kept back for this event. */
+.frames {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.framesLegend {
+  margin-bottom: 8px;
+  color: var(--pb-color-text);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.framesHint {
+  color: var(--pb-color-muted);
+  font-weight: 500;
+  font-size: 14px;
+}
+
+.frameGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 10px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.frameCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border: 2px solid var(--pb-color-border, rgba(255, 255, 255, 0.2));
+  border-radius: 12px;
+  cursor: pointer;
+  font-size: 13px;
+  text-align: center;
+}
+
+.frameCard input {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 20px;
+  height: 20px;
+}
+
+.frameCard[data-off] {
+  opacity: 0.45;
+}
+
+.frameThumb {
+  width: 100%;
+  height: 110px;
+  object-fit: contain;
+  background: repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0 / 12px 12px;
+  border-radius: 6px;
+}
+
+.frameName {
+  color: var(--pb-color-text);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}

@@ -60,14 +60,19 @@ def repository() -> JsonTemplateRepository:
     return JsonTemplateRepository()
 
 
-def test_registry_contains_exactly_the_three_v1_templates(
+STANDARD = ["print_3x4", "print_4x6", "strip_2x6", "strip_2x6_single"]
+
+
+def test_registry_has_the_standard_sizes_and_any_added_sizes(
     repository: JsonTemplateRepository,
 ) -> None:
-    assert sorted((t.key, t.version) for t in repository.all()) == [
-        ("print_3x4", 1),
-        ("print_4x6", 1),
-        ("strip_2x6", 1),
-    ]
+    """The four standard sizes are always there; event sizes (Christmas, Anniversary, ...) may
+    be added as packaged files without changing this test."""
+    keys = sorted(t.key for t in repository.all())
+    assert [k for k in keys if k in STANDARD] == STANDARD
+    assert all(t.version == 1 for t in repository.all())
+    added = [k for k in keys if k not in STANDARD]
+    assert len(added) == len(set(added))
 
 
 @pytest.mark.parametrize("key", sorted(EXPECTED))

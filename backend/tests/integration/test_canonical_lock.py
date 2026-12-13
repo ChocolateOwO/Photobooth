@@ -21,7 +21,7 @@ def test_second_invocation_with_other_data_dir_cannot_migrate_live_instance(
 ) -> None:
     env = thai_root / "config" / "photobooth.env"
     args = [
-        "init-env", "--instance", "dummy", "--profile", "test", "--instance-root", str(thai_root),
+        "init-env", "--instance", "sandbox", "--profile", "test", "--instance-root", str(thai_root),
         "--output", str(env), "--kiosk-port", "18111", "--delivery-port", "18113",
         "--delivery-host", "127.0.0.1",
     ]  # fmt: skip

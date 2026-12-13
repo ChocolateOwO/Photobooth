@@ -17,10 +17,11 @@ from datetime import UTC, datetime, timedelta
 
 from photobooth import API_VERSION, __version__
 from photobooth.core.admin_gate import AdminAuthenticator, AdminCookieSettings
-from photobooth.core.config import AppSettings
+from photobooth.core.config import KIOSK_ALLOWED_HOSTS, AppSettings
 from photobooth.core.db import create_sqlite_engine
 from photobooth.core.kiosk_pairing import (
     LAUNCHER_TOKEN_FILENAME,
+    PAIRED_DEVICES_FILENAME,
     Clock,
     DeviceCredentialRegistry,
     FilePairingCodeStore,
@@ -42,6 +43,7 @@ from photobooth.modules.assets.service import AssetService
 from photobooth.modules.auth.api import AdminAuthGate
 from photobooth.modules.auth.domain import (
     DEV_MIN_PASSWORD_LENGTH,
+    LOCAL_MAIN_MIN_PASSWORD_LENGTH,
     MIN_PASSWORD_LENGTH,
     LoginThrottle,
 )
@@ -50,6 +52,7 @@ from photobooth.modules.auth.repository import SqlAdminUserRepository
 from photobooth.modules.auth.service import AuthService
 from photobooth.modules.auth.sessions import InMemoryAdminSessionStore
 from photobooth.modules.booth.domain import (
+    AssetKind,
     EventImage,
     EventOffer,
     LayoutFacts,
@@ -57,7 +60,6 @@ from photobooth.modules.booth.domain import (
     PhotoSlot,
     PreviewBusyError,
     PreviewFailedError,
-    StartImageKind,
     layout_label,
 )
 from photobooth.modules.booth.service import BoothService
@@ -90,6 +92,7 @@ from photobooth.modules.frames.repository import SqlFrameRepository
 from photobooth.modules.frames.service import FrameService
 from photobooth.modules.frames.validator import PillowFrameValidator
 from photobooth.modules.kiosk.service import KioskPairingService
+from photobooth.modules.rendering.animation import photo_animation
 from photobooth.modules.rendering.domain import (
     CaptureRef,
     Decoration,
@@ -116,11 +119,15 @@ from photobooth.modules.sessions.domain import (
     BoothSession,
     CaptureFacts,
     CaptureRefusedError,
+    CaptureStatus,
     DecorationRefusedError,
     DeliveryLink,
+    DeliveryTemporarilyUnavailableError,
     EligibilityDecision,
     LayoutOffer,
+    OutputAsset,
     OutputLayout,
+    OutputNotFoundError,
     OutputStatus,
     RenderedFile,
     RenderFailedError,
@@ -139,7 +146,13 @@ from photobooth.modules.storage.domain import StorageKey
 from photobooth.modules.storage.local import LocalStorageProvider
 from photobooth.modules.system.domain import AppMetaRepository, InstanceFacts
 from photobooth.modules.system.repository import SqlAppMetaRepository
-from photobooth.modules.system.service import SystemDetailsService, SystemIdentity, SystemService
+from photobooth.modules.system.service import (
+    BrandService,
+    SystemDetailsService,
+    SystemIdentity,
+    SystemService,
+)
+from photobooth.modules.templates.custom import LayeredTemplateRepository
 from photobooth.modules.templates.domain import PhotoTemplate, TemplateNotFoundError
 from photobooth.modules.templates.imaging import PillowTemplateArtist
 from photobooth.modules.templates.repository import JsonTemplateRepository
@@ -200,6 +213,11 @@ class _BoothEvent:
             logo_asset_id=settings.logo_asset_id,
             background_asset_id=settings.background_asset_id,
             countdown_seconds=settings.countdown_seconds,
+            hidden_frames=settings.hidden_frames,
+            footer_mode=settings.footer_mode.value,
+            footer_text=settings.footer_text,
+            footer_logo_asset_id=settings.footer_logo_asset_id,
+            footer_height_pct=settings.footer_height_pct,
         )
 
 
@@ -233,7 +251,7 @@ class _BoothImages:
                 self._copies.pop(next(iter(self._copies)))
         return copy
 
-    def version(self, asset_id: str, kind: StartImageKind) -> str | None:
+    def version(self, asset_id: str, kind: AssetKind) -> str | None:
         if not self._assets.exists(asset_id, kind):
             return None
         try:
@@ -241,7 +259,7 @@ class _BoothImages:
         except AssetNotFoundError:
             return None
 
-    def image(self, asset_id: str, kind: StartImageKind) -> EventImage | None:
+    def image(self, asset_id: str, kind: AssetKind) -> EventImage | None:
         if not self._assets.exists(asset_id, kind):
             return None
         try:
@@ -261,7 +279,7 @@ class _BoothFrames:
     def __init__(self, frames: FrameService) -> None:
         self._frames = frames
 
-    def offered(self, layouts: Sequence[str]) -> list[OfferedFrame]:
+    def offered(self, layouts: Sequence[str], hidden: Sequence[str] = ()) -> list[OfferedFrame]:
         return [
             OfferedFrame(
                 frame_id=frame.id,
@@ -270,7 +288,7 @@ class _BoothFrames:
                 template_version=frame.template_version,
                 sha256=frame.sha256,
             )
-            for frame in self._frames.offered_frames(layouts)
+            for frame in self._frames.offered_frames(layouts, hidden=hidden)
         ]
 
 
@@ -388,7 +406,9 @@ class _SessionEvent:
             return None
         settings = profile.settings
         layouts: list[LayoutOffer] = []
-        for frame in self._frames.offered_frames(settings.enabled_layouts):
+        for frame in self._frames.offered_frames(
+            settings.enabled_layouts, hidden=settings.hidden_frames
+        ):
             try:
                 template = self._templates.get(frame.template_key, frame.template_version)
             except TemplateNotFoundError:
@@ -412,6 +432,10 @@ class _SessionEvent:
             retake_mode=SessionRetakeMode(str(settings.retake_mode)),
             delivery_mode=str(settings.delivery_mode),
             inactivity_timeout_s=settings.inactivity_timeout_s,
+            retakes_per_photo=settings.retakes_per_photo,
+            retake_limit=str(settings.retake_limit),
+            shot_advance=str(settings.shot_advance),
+            decorate_seconds=settings.decorate_seconds,
             layouts=tuple(layouts),
             # Frozen now: a later change of the policy never moves this visit's deadlines.
             retention=self._policies.frozen(settings.retention_policy_id),
@@ -866,7 +890,7 @@ class _InstanceFacts:
         active = self._c.profile_service.get_active()
         last = self._c.retention_service.last_cleanup()
         # Where the booth's screens really are: the kiosk listener when it serves the built screens
-        # (Main), else the separate development UI (Dummy's Vite on its UI port) (P12-R7).
+        # (Main), else the separate development UI (Sandbox's Vite on its UI port) (P12-R7).
         screens = (
             settings.kiosk_port
             if settings.frontend_dist is not None or settings.ui_port is None
@@ -1017,12 +1041,6 @@ class _CaptureFiles:
         return self._storage.size(StorageKey(key))
 
 
-def _hub_cameras(hub_url: str | None) -> HubCameras | None:
-    """The Mice Hub's shared cameras, or None when no valid loopback Hub address is configured."""
-    base = parse_hub_url(hub_url)
-    return HubCameras(base) if base else None
-
-
 class Container:
     """Owns process-lifetime resources for one instance."""
 
@@ -1042,25 +1060,29 @@ class Container:
             ),
         )
 
-        self.device_credentials = DeviceCredentialRegistry()
+        self.device_credentials = DeviceCredentialRegistry(
+            settings.runtime_dir / PAIRED_DEVICES_FILENAME
+        )
         self.pairing_store = FilePairingCodeStore(settings.runtime_dir)
         self.pairing_store.clear()  # a code from a previous process is never valid
         self.pairing = PairingService(self.pairing_store, self.device_credentials, clock=clock)
         self.kiosk_pairing_service = KioskPairingService(self.pairing)
         self.tv_pairing = TvPairingService(self.device_credentials, clock=clock)
-        cameras = OpenCvCameras(_hub_cameras(settings.hub_url))
+        hub_base = parse_hub_url(settings.hub_url)
+        cameras = OpenCvCameras(HubCameras(hub_base) if hub_base else None)
         self.pc_cameras = PcCameraService(
             cameras,
             JsonCameraChoiceStore(settings.config_dir / "pc-camera.json"),
             cameras.default_hub_camera,
+            JsonCameraChoiceStore(settings.config_dir / "capture-width.json"),
         )
         self.launcher = LauncherCredential(
             RuntimeSecretFile(settings.runtime_dir, LAUNCHER_TOKEN_FILENAME)
         )
 
-        self.template_service = TemplateSpecService(
-            JsonTemplateRepository(), PillowTemplateArtist()
-        )
+        # Packaged photo sizes plus those the admin made from a frame of any size.
+        self.layouts = LayeredTemplateRepository(JsonTemplateRepository(), self.engine)
+        self.template_service = TemplateSpecService(self.layouts, PillowTemplateArtist())
         self.render_queue = RenderQueue(max_pending=4)
         self.render_service = RenderService(
             PillowPhotoRenderer(),
@@ -1073,17 +1095,22 @@ class Container:
         self.asset_service = AssetService(
             SqlAssetRepository(self.engine), self.storage, PillowImageInspector()
         )
+        min_admin_password_length = MIN_PASSWORD_LENGTH
+        if settings.instance == "sandbox" and settings.profile == "dev":
+            min_admin_password_length = DEV_MIN_PASSWORD_LENGTH
+        elif (
+            settings.instance == "main"
+            and settings.allow_short_admin_password
+            and settings.kiosk_host in KIOSK_ALLOWED_HOSTS
+        ):
+            min_admin_password_length = LOCAL_MAIN_MIN_PASSWORD_LENGTH
         self.auth_service = AuthService(
             SqlAdminUserRepository(self.engine),
             Argon2PasswordHasher(),
             InMemoryAdminSessionStore(),
             LoginThrottle(clock),
             monotonic=clock,
-            min_password_length=(
-                DEV_MIN_PASSWORD_LENGTH
-                if settings.instance == "dummy" and settings.profile == "dev"
-                else MIN_PASSWORD_LENGTH
-            ),
+            min_password_length=min_admin_password_length,
         )
         self.profile_repository = SqlEventProfileRepository(self.engine)
         self.retention_repository = SqlRetentionRepository(self.engine)
@@ -1096,6 +1123,7 @@ class Container:
             usage=_FrameUsage(self.profile_repository),
             # A frame a guest is already using keeps its file until their visit is over.
             visits=self.session_repository,
+            layouts=self.layouts,
         )
         self.theme_service = ThemeService(
             _BackgroundImages(self.asset_service), PillowPaletteExtractor()
@@ -1111,6 +1139,7 @@ class Container:
         self.registry = ServiceRegistry()
         self.registry.register(BoothBindings, BoothBindings())
         self.registry.register(SystemService, self.system_service)
+        self.registry.register(BrandService, BrandService(self.app_meta))
         self.registry.register(KioskPairingService, self.kiosk_pairing_service)
         self.registry.register(TvPairingService, self.tv_pairing)
         self.registry.register(PcCameraService, self.pc_cameras)
@@ -1141,13 +1170,14 @@ class Container:
             _ProfileNames(self.profile_service),
         )
         self.registry.register(ActivityService, self.activity_service)
+        delivered_outputs = _DeliveredOutputs(self.session_repository, self.storage)
         visit_downloads = _VisitDownloads(self.session_repository, self.storage)
         qr = SegnoQrEncoder()
         self.delivery_service = DeliveryService(
             self.delivery_tokens,
-            _DeliveredOutputs(self.session_repository, self.storage),
+            delivered_outputs,
             _LinkAddress(settings),
-            SegnoQrEncoder(),
+            qr,
             policy=_LinkLifetime(self.session_repository),
             activity=_LinkActivity(self.activity_service, self.session_repository),
         )
@@ -1209,9 +1239,7 @@ class Container:
             SystemDetailsService, SystemDetailsService(self.system_service, _InstanceFacts(self))
         )
         self.registry.register(AdminAuthenticator, AdminAuthGate(self.auth_service))
-        self.registry.register(
-            AdminCookieSettings, AdminCookieSettings(f"pb_admin_{settings.instance}")
-        )
+        self.registry.register(AdminCookieSettings, AdminCookieSettings(settings.admin_cookie_name))
         self.registry.register(
             DeviceCookieSettings,
             DeviceCookieSettings(settings.device_cookie_name, settings.allowed_origins),

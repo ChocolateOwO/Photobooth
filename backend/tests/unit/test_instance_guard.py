@@ -33,8 +33,8 @@ def test_valid_test_profile_passes(thai_root: Path) -> None:
     _check(thai_root)
 
 
-def test_valid_dummy_dev_instance_passes(thai_root: Path) -> None:
-    root = thai_root / "Dummy"
+def test_valid_sandbox_dev_instance_passes(thai_root: Path) -> None:
+    root = thai_root / "Sandbox"
     root.mkdir()
     _check(
         root,
@@ -46,8 +46,8 @@ def test_valid_dummy_dev_instance_passes(thai_root: Path) -> None:
     )
 
 
-def test_dummy_dev_requires_its_ui_port(thai_root: Path) -> None:
-    root = thai_root / "Dummy"
+def test_sandbox_dev_requires_its_ui_port(thai_root: Path) -> None:
+    root = thai_root / "Sandbox"
     root.mkdir()
     base = {"profile": "dev", "kiosk_port": 8111, "delivery_port": 8113}
     _assert_fails("ports", root, **base)  # ui port missing
@@ -56,7 +56,7 @@ def test_dummy_dev_requires_its_ui_port(thai_root: Path) -> None:
 
 def test_rejects_profile_not_allowed_for_instance(thai_root: Path) -> None:
     _assert_fails("profile", thai_root, instance="main", profile="dev")
-    _assert_fails("profile", thai_root, instance="dummy", profile="prod")
+    _assert_fails("profile", thai_root, instance="sandbox", profile="prod")
 
 
 def test_rejects_wrong_instance_root_name(thai_root: Path) -> None:
@@ -102,15 +102,15 @@ def test_rejects_junction_escape(thai_root: Path) -> None:
 @pytest.mark.parametrize(
     ("instance", "profile", "kiosk", "delivery"),
     [
-        ("dummy", "dev", 8121, 8123),  # Main's ports
-        ("dummy", "dev", 8112, 8114),  # E2E ports
-        ("dummy", "e2e", 8111, 8113),
+        ("sandbox", "dev", 8121, 8123),  # Main's ports
+        ("sandbox", "dev", 8112, 8114),  # E2E ports
+        ("sandbox", "e2e", 8111, 8113),
     ],
 )
 def test_rejects_port_mismatch(
     thai_root: Path, instance: str, profile: str, kiosk: int, delivery: int
 ) -> None:
-    root = thai_root / "Dummy" if profile == "dev" else thai_root
+    root = thai_root / "Sandbox" if profile == "dev" else thai_root
     root.mkdir(exist_ok=True)
     _assert_fails(
         "ports", root, instance=instance, profile=profile, kiosk_port=kiosk, delivery_port=delivery
@@ -132,7 +132,7 @@ def test_accepts_ipv6_loopback_kiosk(thai_root: Path) -> None:
 
 def test_database_stamp_must_match_instance(thai_root: Path) -> None:
     guard = InstanceGuard(make_settings(thai_root))
-    guard.check_database(FakeMeta("dummy"))
+    guard.check_database(FakeMeta("sandbox"))
     with pytest.raises(InstanceGuardError, match="belongs to instance 'main'"):
         guard.check_database(FakeMeta("main"))
     with pytest.raises(InstanceGuardError, match="no instance stamp"):

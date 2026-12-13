@@ -1,18 +1,18 @@
 import { defineConfig, devices } from '@playwright/test'
 
 /**
- * E2E runs against a throwaway instance created by scripts\e2e.ps1 (never Dummy data):
+ * E2E runs against a throwaway instance created by scripts\e2e.ps1 (never Sandbox data):
  *   kiosk API 127.0.0.1:8112, delivery 127.0.0.1:8114, built UI via vite preview 127.0.0.1:5192.
  */
 const envFile = required('PHOTOBOOTH_E2E_ENV_FILE')
 const python = required('PHOTOBOOTH_E2E_PYTHON')
 const frontendDir = required('PHOTOBOOTH_E2E_FRONTEND_DIR')
 const instanceRoot = required('PHOTOBOOTH_E2E_INSTANCE_ROOT')
-// Browsers must come from the isolated Dummy runtime store, never the shared user cache.
+// Browsers must come from the isolated Sandbox runtime store, never the shared user cache.
 const browsersPath = required('PLAYWRIGHT_BROWSERS_PATH')
-if (!/[\\/]Dummy[\\/]data[\\/]playwright-browsers$/i.test(browsersPath)) {
+if (!/[\\/]Sandbox[\\/]data[\\/]playwright-browsers$/i.test(browsersPath)) {
   throw new Error(
-    `PLAYWRIGHT_BROWSERS_PATH must be Dummy\\data\\playwright-browsers, got ${browsersPath}`,
+    `PLAYWRIGHT_BROWSERS_PATH must be Sandbox\\data\\playwright-browsers, got ${browsersPath}`,
   )
 }
 
@@ -67,7 +67,7 @@ export default defineConfig({
       command: 'npm run preview',
       cwd: frontendDir,
       url: 'http://127.0.0.1:5192/',
-      env: { PHOTOBOOTH_KIOSK_PORT: '8112', PHOTOBOOTH_INSTANCE: 'dummy' },
+      env: { PHOTOBOOTH_KIOSK_PORT: '8112', PHOTOBOOTH_INSTANCE: 'sandbox' },
       reuseExistingServer: false,
       timeout: 120_000,
     },

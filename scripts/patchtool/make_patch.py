@@ -1,4 +1,4 @@
-"""Milestone patch artifacts (stdlib only). Owns creation of `dummy-patch-NNN-slug` tags.
+"""Milestone patch artifacts (stdlib only). Owns creation of `sandbox-patch-NNN-slug` tags.
 
 Modes
   --dry-run   refusals + artifacts + restore drill in a temp dir; no tag, nothing published
@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-TAG_PREFIX = "dummy-patch-"
+TAG_PREFIX = "sandbox-patch-"
 BANGKOK = timezone(timedelta(hours=7))
 FAIL_ENV = "PHOTOBOOTH_MAKE_PATCH_FAIL_AT"
 

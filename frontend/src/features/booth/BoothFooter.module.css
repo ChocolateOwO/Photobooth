@@ -1,0 +1,47 @@
+/* The client's mark at the bottom of the booth. Its height is a share of the screen height
+   (--pb-footer-h, in %); the booth zoom also enlarges screen units, hence the division. */
+.footer {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  height: calc(var(--pb-footer-h) * 1vh / var(--pb-booth-zoom, 1));
+  height: calc(var(--pb-footer-h) * 1dvh / var(--pb-booth-zoom, 1));
+  width: 100%;
+  /* A share of the band's own width: screen units (vw) ignore the booth zoom, and on the
+     zoomed 4K booth 6vw ate almost half the band. */
+  padding: 0 6%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  color: var(--ev-heading, currentColor);
+  /* The wordmark scales with the band: its letters are a share of the mark's height. */
+  container-type: size;
+}
+
+/* Fitted inside the band whatever its size: never cropped, never stretched. */
+.image {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+/* The logo's lettering: Century Gothic Bold (on Windows with Office), whose "a" is the small
+   single-storey one of the logo; similar geometric faces after it. The words stay as typed. */
+.wordmark {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: 'Century Gothic', CenturyGothic, 'URW Gothic', 'URW Gothic L', AppleGothic, Futura,
+    sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  /* Half the band's height, but never wider than the band: "a Place on earth ." fills about
+     half the screen width, as large as the start page's heading. */
+  font-size: min(50cqh, 7cqw);
+  line-height: 1;
+}

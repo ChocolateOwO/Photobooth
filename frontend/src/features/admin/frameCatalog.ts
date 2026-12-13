@@ -1,9 +1,27 @@
 import type { Frame, TemplateSummary } from '../../shared/api/adminClient'
 import type { GalleryFrame, GalleryPlan } from '../../shared/eventUi/framePlan'
 
-/** "2×6" style label from the template's size in inches. */
-export function layoutLabel(template: Pick<TemplateSummary, 'width_in' | 'height_in'>): string {
-  return `${template.width_in}×${template.height_in}` // numbers print as 2, 3.5, ...
+/** Theme frames (e.g. Christmas) each have their own photo layout, named after the design. */
+export function isThemeLayout(key: string): boolean {
+  return key.startsWith('xmas_')
+}
+
+/** All theme layouts are offered and filtered as one choice, so organizers pick "Christmas" once. */
+export const THEME_GROUP = 'christmas'
+export const THEME_GROUP_LABEL = 'Christmas'
+
+/** The choice a layout belongs to: its own key, or the theme group for theme layouts. */
+export function layoutGroup(key: string): string {
+  return isThemeLayout(key) ? THEME_GROUP : key
+}
+
+/** "2×6" style label from the template's size in inches; theme layouts add their name. */
+export function layoutLabel(
+  template: Pick<TemplateSummary, 'key' | 'width_in' | 'height_in'> & Partial<Pick<TemplateSummary, 'name'>>,
+): string {
+  const size = `${template.width_in}×${template.height_in}`
+  if (isThemeLayout(template.key) && template.name) return `${template.name} · ${size}`
+  return template.key === 'strip_2x6_single' ? `${size} · 3 shots` : size
 }
 
 /** What choosing a frame of this layout means, as the participant screen shows it. */
@@ -52,4 +70,14 @@ export function galleryFrames(
 /** Chosen sizes that actually have at least one valid frame (what the booth can offer). */
 export function offeredLayouts(layouts: string[], frames: Frame[], templates: TemplateSummary[]): string[] {
   return layouts.filter((key) => framesForSizes([key], frames, templates).length > 0)
+}
+
+/** Names for a list of layouts, with every Christmas layout shown once as "Christmas". */
+export function groupedLayoutNames(keys: string[], name: (key: string) => string): string[] {
+  const names: string[] = []
+  for (const key of keys) {
+    const label = isThemeLayout(key) ? THEME_GROUP_LABEL : name(key)
+    if (!names.includes(label)) names.push(label)
+  }
+  return names
 }

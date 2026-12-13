@@ -28,10 +28,11 @@ from photobooth.modules.screen.hub import HubCamera, HubCameras
 
 log = logging.getLogger("photobooth.screen")
 
-# The camera's own best mode: most webcams give full HD at 30 fps only as MJPG (the raw mode
-# they fall back to is smaller or slower), which is also what the browser asks for.
-CAPTURE_WIDTH = 1920
-CAPTURE_HEIGHT = 1080
+# The camera's own best mode: 4K webcams give 4K (and most others full HD) at 30 fps only as
+# MJPG (the raw mode they fall back to is smaller or slower). A camera that can not give 4K
+# gives the nearest size it has. The browser camera asks for the same.
+CAPTURE_WIDTH = 3840
+CAPTURE_HEIGHT = 2160
 JPEG_QUALITY = 92
 PROBE_LIMIT = 6
 IDLE_SECONDS = 20.0
@@ -180,8 +181,10 @@ class OpenCvCameras:
         if self._hub is None:
             return {}
         with self._lock:
-            if (self._hub_asked_at is not None
-                    and time.monotonic() - self._hub_asked_at < HUB_RETRY_SECONDS):
+            if (
+                self._hub_asked_at is not None
+                and time.monotonic() - self._hub_asked_at < HUB_RETRY_SECONDS
+            ):
                 return self._hub_known
         fresh = {camera.index: camera for camera in self._hub.list()}
         with self._lock:

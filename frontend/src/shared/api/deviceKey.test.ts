@@ -21,7 +21,7 @@ function memoryStorage() {
 
 describe('device key capture', () => {
   it('stores the key from the pairing fragment and strips it from the address bar', () => {
-    const store = createStorageDeviceKeyStore('dummy', memoryStorage())
+    const store = createStorageDeviceKeyStore('sandbox', memoryStorage())
     const replaceState = vi.fn()
     const captured = captureDeviceKeyFromFragment(
       { hash: `#pair-key=${KEY}`, pathname: '/', search: '' },
@@ -34,7 +34,7 @@ describe('device key capture', () => {
   })
 
   it('ignores ordinary fragments and malformed keys', () => {
-    const store = createStorageDeviceKeyStore('dummy', memoryStorage())
+    const store = createStorageDeviceKeyStore('sandbox', memoryStorage())
     const replaceState = vi.fn()
     expect(
       captureDeviceKeyFromFragment({ hash: '#top', pathname: '/', search: '' }, { replaceState }, store),
@@ -51,9 +51,9 @@ describe('device key capture', () => {
     expect(store.get()).toBeNull()
   })
 
-  it('keeps Dummy and Main keys apart', () => {
+  it('keeps Sandbox and Main keys apart', () => {
     const storage = memoryStorage()
-    createStorageDeviceKeyStore('dummy', storage).set(KEY)
+    createStorageDeviceKeyStore('sandbox', storage).set(KEY)
     expect(createStorageDeviceKeyStore('main', storage).get()).toBeNull()
   })
 })
@@ -61,18 +61,18 @@ describe('device key capture', () => {
 describe('the booth id (Codex P8-001)', () => {
   it('is made once, kept through re-pairing, and names only this booth', () => {
     const storage = memoryStorage()
-    const store = createStorageDeviceKeyStore('dummy', storage)
+    const store = createStorageDeviceKeyStore('sandbox', storage)
     const first = store.booth?.()
     expect(first).toMatch(/^[A-Za-z0-9_-]{22,64}$/)
     store.set(KEY)
     store.clear() // re-pairing drops the key...
     expect(store.booth?.()).toBe(first) // ...but the booth is still the same booth
-    expect(createStorageDeviceKeyStore('dummy', storage).booth?.()).toBe(first)
-    expect(createStorageDeviceKeyStore('dummy', memoryStorage()).booth?.()).not.toBe(first)
+    expect(createStorageDeviceKeyStore('sandbox', storage).booth?.()).toBe(first)
+    expect(createStorageDeviceKeyStore('sandbox', memoryStorage()).booth?.()).not.toBe(first)
   })
 
   it('travels with every booth request, reads included', async () => {
-    const store = createStorageDeviceKeyStore('dummy', memoryStorage())
+    const store = createStorageDeviceKeyStore('sandbox', memoryStorage())
     store.set(KEY)
     const seen: Record<string, string>[] = []
     const client = createApiClient(async (_path, init) => {

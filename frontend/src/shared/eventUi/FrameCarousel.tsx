@@ -29,6 +29,12 @@ interface FrameCarouselProps {
 }
 
 const ALL = 'all'
+/** Every Christmas layout (template keys `xmas_*`) shares one tab, so all of them show together. */
+const CHRISTMAS = 'christmas'
+
+function tabOf(frame: GalleryFrame): string {
+  return frame.plan.template_key.startsWith('xmas_') ? CHRISTMAS : frame.plan.template_key
+}
 /** Only the frame in view and its two neighbours load their sample image. */
 const PRELOAD = 1
 
@@ -59,16 +65,32 @@ export function FrameCarousel({
   const titleId = useId()
   const describedId = useId()
 
-  const layouts: { key: string; label: string }[] = []
+  const layouts: { key: string; label: string; captures: number; themed: boolean }[] = []
   for (const frame of frames) {
-    if (!layouts.some((l) => l.key === frame.plan.template_key)) {
-      layouts.push({ key: frame.plan.template_key, label: frame.plan.layout_label })
+    const key = tabOf(frame)
+    if (!layouts.some((l) => l.key === key)) {
+      const themed = key === CHRISTMAS
+      layouts.push({
+        key,
+        label: themed ? 'Christmas' : frame.plan.layout_label,
+        captures: frame.plan.captures,
+        themed,
+      })
     }
   }
   // A tab whose last frame disappeared falls back to All.
   const activeTab = tab === ALL || layouts.some((l) => l.key === tab) ? tab : ALL
-  const shown = activeTab === ALL ? frames : frames.filter((f) => f.plan.template_key === activeTab)
-  const tabs = [{ key: ALL, label: 'All' }, ...layouts]
+  const shown = activeTab === ALL ? frames : frames.filter((f) => tabOf(f) === activeTab)
+  const tabs = [
+    { key: ALL, label: 'All' },
+    ...layouts.map(({ key, label, captures, themed }) => ({
+      key,
+      label:
+        !themed && layouts.some((other) => other.key !== key && other.label === label)
+          ? `${label} · ${captures} shots`
+          : label,
+    })),
+  ]
   const surprise = allowSurprise && shown.length >= 2
   const at = Math.min(index, Math.max(0, shown.length - 1))
   const current = shown[at] ?? null

@@ -80,7 +80,7 @@ def test_rotation_is_rate_limited(thai_root: Path) -> None:
     assert service.rotate()
 
 
-def test_credentials_do_not_survive_a_new_registry() -> None:
+def test_without_a_file_credentials_do_not_survive_a_new_registry() -> None:
     old = DeviceCredentialRegistry()
     credential, key = old.issue()
     assert old.verify(credential)
@@ -89,6 +89,30 @@ def test_credentials_do_not_survive_a_new_registry() -> None:
     assert not fresh.verify_key(credential, key)
     assert not old.verify(None)
     assert not old.verify("forged")
+
+
+def test_paired_browsers_stay_paired_after_a_restart(thai_root: Path) -> None:
+    path = thai_root / "runtime" / "paired-devices.json"
+    old = DeviceCredentialRegistry(path)
+    credential, key = old.issue()
+    screen, screen_key = old.issue(screen=True)
+
+    restarted = DeviceCredentialRegistry(path)
+    assert restarted.verify_key(credential, key)
+    assert restarted.verify_key(screen, screen_key, screen=True)
+    assert not restarted.verify_key(credential, "forged")
+    # Only digests are written, never the cookie or the key themselves.
+    text = path.read_text(encoding="utf-8")
+    assert credential not in text and key not in text
+
+
+def test_a_damaged_paired_devices_file_starts_unpaired(thai_root: Path) -> None:
+    path = thai_root / "paired-devices.json"
+    path.write_text("not json", encoding="utf-8")
+    registry = DeviceCredentialRegistry(path)
+    assert not registry.verify("anything")
+    credential, key = registry.issue()
+    assert DeviceCredentialRegistry(path).verify_key(credential, key)
 
 
 def test_shutdown_clears_code_file(thai_root: Path) -> None:

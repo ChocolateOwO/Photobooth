@@ -31,13 +31,6 @@
   object-fit: contain;
 }
 
-.mark {
-  width: clamp(96px, 28cqw, 320px);
-  height: auto;
-  color: var(--ev-heading);
-  -webkit-text-stroke: 1.5px var(--ev-text-outline, transparent);
-  paint-order: stroke fill;
-}
 
 /* Any allowed Start text (up to 40 characters, even one long word) stays whole on the screen:
    the button never gets wider than the screen and its label wraps instead. */
@@ -55,4 +48,47 @@
   font-size: clamp(26px, 5.2cqw, 72px);
   font-weight: 800;
   letter-spacing: 0.02em;
+}
+
+.activityName {
+  transform: translateY(clamp(-64px, -3cqw, -18px));
+  margin: 0 0 calc(-0.5 * clamp(24px, 7cqw, 96px));
+  max-width: 100%;
+  color: var(--booth-title-fill, var(--ev-heading));
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(44px, 10.75cqw, 138px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -.045em;
+  -webkit-text-stroke: .095em var(--booth-title-outline);
+  paint-order: stroke fill;
+  text-shadow: 0 .045em .065em var(--booth-title-glow);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+@media (orientation: portrait) and (min-height: 1400px) {
+  .activityName {
+    font-size: clamp(43px, 10.7cqw, 132px);
+    transform: translateY(-18px);
+    margin-bottom: calc(-.72 * clamp(24px, 7cqw, 96px));
+  }
+}
+
+/* The embedded landscape booth has less vertical space than the portrait kiosk. Keep
+   its title in normal flow, and fit the whole stack using the available height. */
+@media (orientation: landscape) {
+  .start { padding-block: clamp(8px, 3vh, 36px); }
+  .center { gap: clamp(8px, 3.5vh, 42px); }
+  .logo { max-height: 34vh; }
+  .startButton {
+    min-height: clamp(44px, 13vh, 144px);
+    padding-block: clamp(6px, 1.7vh, 22px);
+    font-size: clamp(20px, 6vh, 64px);
+  }
+  .activityName {
+    margin: 0;
+    transform: none;
+    font-size: clamp(26px, min(7cqw, 11vh), 112px);
+  }
 }

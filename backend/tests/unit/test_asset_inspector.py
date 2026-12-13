@@ -72,9 +72,8 @@ def _apng() -> bytes:
         (_apng(), "Animated"),
         (image_bytes("PNG")[:60], "not a valid"),  # truncated
         (image_bytes("PNG", size=(8, 8)), "too small"),
-        (image_bytes("PNG", size=(4097, 20)), "too large"),
-        (_png_header_only(5000, 5000), "too large"),  # header beyond the limit, no pixel data
-        (_png_header_only(60000, 60000), "not a valid"),  # Pillow's bomb guard fires at open
+        (_png_header_only(20000, 20000), "too many pixels"),  # Pillow's bomb guard fires
+        (_png_header_only(60000, 60000), "too many pixels"),
         (image_bytes("PNG", mode="I;16"), "color mode"),
     ],
 )
@@ -113,3 +112,10 @@ def test_presentation_copy_keeps_palette_transparency_and_drops_text() -> None:
         rgba = copy.convert("RGBA")
         assert rgba.getpixel((0, 0))[3] == 0
         assert rgba.getpixel((6, 5)) == (255, 0, 0, 255)
+
+
+def test_a_logo_of_any_size_is_accepted_but_a_background_is_still_capped() -> None:
+    wide = image_bytes("PNG", size=(8000, 20))
+    assert PillowImageInspector().inspect(wide, LOGO).width == 8000
+    with pytest.raises(AssetValidationError, match="too large"):
+        PillowImageInspector().inspect(wide, LIMITS[AssetKind.BACKGROUND])

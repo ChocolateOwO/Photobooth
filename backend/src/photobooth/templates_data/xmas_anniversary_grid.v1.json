@@ -1,0 +1,76 @@
+{
+  "key": "xmas_anniversary_grid",
+  "version": 1,
+  "name": "Christmas Anniversary Grid (4 shots)",
+  "physical": {
+    "width_in": 4.0,
+    "height_in": 5.0
+  },
+  "dpi": 300,
+  "canvas": {
+    "width": 1200,
+    "height": 1500
+  },
+  "orientation": "portrait",
+  "photos_per_output": 4,
+  "captures_per_session": 4,
+  "outputs_per_session": 1,
+  "output_capture_groups": [
+    [
+      1,
+      2,
+      3,
+      4
+    ]
+  ],
+  "slots": [
+    {
+      "index": 1,
+      "x": 87,
+      "y": 624,
+      "w": 483,
+      "h": 311,
+      "fit": "cover",
+      "anchor": "center"
+    },
+    {
+      "index": 2,
+      "x": 629,
+      "y": 624,
+      "w": 482,
+      "h": 311,
+      "fit": "cover",
+      "anchor": "center"
+    },
+    {
+      "index": 3,
+      "x": 87,
+      "y": 982,
+      "w": 483,
+      "h": 312,
+      "fit": "cover",
+      "anchor": "center"
+    },
+    {
+      "index": 4,
+      "x": 629,
+      "y": 982,
+      "w": 482,
+      "h": 312,
+      "fit": "cover",
+      "anchor": "center"
+    }
+  ],
+  "safe_area_inset": 36,
+  "bleed": 0,
+  "branding_area": null,
+  "frame_rules": {
+    "format": "PNG",
+    "mode": "RGBA",
+    "exact_size": true,
+    "max_bytes": 10485760,
+    "color": "sRGB or untagged",
+    "slot_min_transparency": 0.95,
+    "animated": false
+  }
+}

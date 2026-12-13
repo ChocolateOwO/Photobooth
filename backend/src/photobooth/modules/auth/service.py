@@ -74,16 +74,18 @@ class AuthService:
         self._throttle = throttle
         self._monotonic = monotonic
         self._now = now
-        self._dummy_hash = hasher.hash(secrets.token_urlsafe(24))
+        self._sandbox_hash = hasher.hash(secrets.token_urlsafe(24))
         self._verify_slot = threading.BoundedSemaphore(1)
 
     def set_password(
-        self, username: str, password: str, *, min_length: int | None = None
+        self, username: str, password: str, *, keep_if_unchanged: bool = False
     ) -> AdminUser:
         name = normalize_username(username)
-        check_password_policy(
-            password, name, self._min_password_length if min_length is None else min_length
-        )
+        check_password_policy(password, name, self._min_password_length)
+        if keep_if_unchanged:
+            current = self._users.get_by_username(name)
+            if current is not None and self._hasher.verify(current.password_hash, password):
+                return current
         now = self._now()
         user = self._users.upsert_password(
             AdminUser(
@@ -113,7 +115,7 @@ class AuthService:
                 user = self._users.get_by_username(name)
                 # Always run one Argon2 verification so timing does not reveal unknown usernames.
                 valid = self._hasher.verify(
-                    user.password_hash if user else self._dummy_hash, password
+                    user.password_hash if user else self._sandbox_hash, password
                 )
                 if user is None or not valid:
                     raise InvalidCredentialsError()

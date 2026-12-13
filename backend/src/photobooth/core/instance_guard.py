@@ -1,4 +1,4 @@
-"""Startup safety checks that keep Dummy and Main isolated.
+"""Startup safety checks that keep Sandbox and Main isolated.
 
 The server refuses to start when any check fails. Checks are pure functions of the
 settings plus a database probe, so each one is unit-testable.
@@ -28,13 +28,13 @@ class PortPair:
 
 # (instance, profile) -> fixed ports. `test` profile uses ephemeral ports inside a temp root.
 PORT_TABLE: dict[tuple[str, str], PortPair] = {
-    ("dummy", "dev"): PortPair(kiosk=8111, delivery=8113, ui=5191),
-    ("dummy", "e2e"): PortPair(kiosk=8112, delivery=8114, ui=5192),
+    ("sandbox", "dev"): PortPair(kiosk=8111, delivery=8113, ui=5191),
+    ("sandbox", "e2e"): PortPair(kiosk=8112, delivery=8114, ui=5192),
     ("main", "prod"): PortPair(kiosk=8121, delivery=8123, ui=None),
 }
 
 ALLOWED_PROFILES: dict[str, frozenset[str]] = {
-    "dummy": frozenset({"dev", "e2e", "test"}),
+    "sandbox": frozenset({"dev", "e2e", "test"}),
     "main": frozenset({"prod", "test"}),
 }
 

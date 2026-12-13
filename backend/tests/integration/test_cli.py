@@ -1,4 +1,4 @@
-"""CLI flows used by run-dummy.ps1 / e2e.ps1, exercised in a Thai-character temp instance."""
+"""CLI flows used by run-sandbox.ps1 / e2e.ps1, exercised in a Thai-character temp instance."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from photobooth.cli import main
 from photobooth.core.instance_guard import InstanceLock
 
 
-def _init_env(root: Path, instance: str = "dummy") -> Path:
+def _init_env(root: Path, instance: str = "sandbox") -> Path:
     env = root / "config" / "photobooth.env"
     code = main(
         [
@@ -59,7 +59,7 @@ def test_init_env_refuses_overwrite(thai_root: Path) -> None:
             [
                 "init-env",
                 "--instance",
-                "dummy",
+                "sandbox",
                 "--profile",
                 "test",
                 "--instance-root",

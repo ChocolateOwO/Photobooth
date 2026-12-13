@@ -29,7 +29,7 @@ test('unpaired and signed-out browsers get no admin access', async ({ browser })
     await expect(page.getByRole('heading', { name: 'Admin sign in' })).toBeVisible()
     // Paired device but no admin session: reads and writes are refused by the server.
     expect((await page.request.get('/api/admin/profiles')).status()).toBe(401)
-    const key = await page.evaluate(() => window.localStorage.getItem('photobooth.deviceKey.dummy'))
+    const key = await page.evaluate(() => window.localStorage.getItem('photobooth.deviceKey.sandbox'))
     const status = await page.evaluate(async (deviceKey) => {
       const response = await fetch('/api/admin/profiles', {
         method: 'POST',
@@ -189,7 +189,7 @@ test('an expired admin session returns to sign-in without showing data', async (
   await expect(profileRow(page, PERSISTED.original)).toBeVisible()
 
   // The server-side session is gone (idle/absolute expiry, logout elsewhere or restart).
-  await context.clearCookies({ name: 'pb_admin_dummy' })
+  await context.clearCookies({ name: 'pb_admin_sandbox' })
   // click, not check: the refused request replaces the page with sign-in, so the box may never be
   // seen checked (check() then waited for it and timed out when the answer came back quickly).
   await page.getByRole('checkbox', { name: 'Show deleted profiles' }).click()

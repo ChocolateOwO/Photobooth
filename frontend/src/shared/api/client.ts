@@ -173,6 +173,7 @@ export function createApiClient(
     /** One finished photo of this visit, for the booth screen (a same-origin <img> source). */
     outputImageUrl: (sessionId: string, outputId: string, version?: string) =>
       `/api/booth/sessions/${sessionId}/outputs/${outputId}.jpg${version ? `?v=${version}` : ''}`,
+    animationUrl: (sessionId: string) => `/api/booth/sessions/${sessionId}/animation.gif`,
     /** The guest's take-home link and QR code (the same while the booth remembers it). */
     deliveryLink: (sessionId: string) =>
       postJson<DeliveryLink>(`/api/booth/sessions/${sessionId}/delivery`),

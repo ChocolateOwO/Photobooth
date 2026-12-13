@@ -28,7 +28,7 @@ def test_pairing_code_query_is_redacted() -> None:
 
 def test_device_cookie_is_redacted() -> None:
     value = secrets.token_urlsafe(32)
-    out = redact(f"cookie: pb_device_dummy={value}; other=1")
+    out = redact(f"cookie: pb_device_sandbox={value}; other=1")
     assert value not in out
 
 

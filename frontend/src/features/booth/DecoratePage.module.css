@@ -219,3 +219,127 @@
     min-height: 48px;
   }
 }
+
+/* Time left to decorate (set per event); it turns to the warning colour near the end. */
+.timeLeft {
+  display: inline-block;
+  margin: 6px 0 0;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background-color: var(--ev-surface);
+  color: var(--ev-body);
+  font-size: clamp(14px, 2vh, 20px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeLeft[data-low] {
+  background-color: var(--ev-primary-bg);
+  color: var(--ev-primary-text);
+}
+
+/* On the tall portrait kiosk everything is drawn larger; the decorating tools keep their usual
+   size so the photo takes the room instead. */
+[data-tall-kiosk] .body {
+  grid-template-rows: minmax(0, 7fr) minmax(0, 3fr);
+}
+
+[data-tall-kiosk] .header p {
+  font-size: 13px;
+}
+
+[data-tall-kiosk] .tools {
+  gap: 6px;
+  padding: 8px;
+  border-radius: 14px;
+}
+
+[data-tall-kiosk] .tab {
+  min-height: 38px;
+  font-size: 15px;
+}
+
+[data-tall-kiosk] .stickers {
+  grid-template-columns: repeat(auto-fill, minmax(50px, 1fr));
+  gap: 6px;
+}
+
+[data-tall-kiosk] .stickerButton {
+  min-height: 46px;
+  padding: 5px;
+  border-radius: 12px;
+}
+
+[data-tall-kiosk] .filters {
+  grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+  gap: 6px;
+}
+
+[data-tall-kiosk] .filterButton {
+  min-height: 48px;
+  padding: 5px;
+  font-size: 13px;
+}
+
+/* Photos beside the tools or above them, chosen from the frame's shape and the screen
+   (decorateArrangement.ts). These come last so they decide on every screen. */
+.body[data-arrangement='side'] {
+  grid-template-columns: minmax(0, 1fr) var(--pb-side-tools, clamp(160px, 18%, 360px));
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.body[data-arrangement='stack'] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 7fr) minmax(0, 3fr);
+}
+
+/* Beside the photos the tools take the width the photos leave, with 2, 3 or 4 choices a row
+   (decorateArrangement.ts sideTools); the guest scrolls the column for more stickers. */
+.body[data-arrangement='side'] .tools {
+  padding: 8px;
+}
+
+.body[data-arrangement='side'] .tabs {
+  flex-direction: column;
+  gap: 6px;
+}
+
+.body[data-arrangement='side'] .panel p {
+  font-size: 0.85em;
+}
+
+.body[data-arrangement='side'] .panel {
+  scrollbar-width: thin;
+}
+
+.body[data-arrangement='side'] .stickers {
+  grid-template-columns: repeat(var(--pb-tool-columns, 2), minmax(0, 1fr));
+  gap: 6px;
+}
+
+/* A square tile as wide as its column: no minimum height, which would make it wider than the
+   column and push the last one past the edge. */
+.body[data-arrangement='side'] .stickerButton {
+  min-height: 0;
+  padding: 4px;
+  border-radius: 10px;
+}
+
+/* Filters show their names, so they have their own count a row (decorateArrangement.ts), and a
+   name may wrap onto two lines. */
+.body[data-arrangement='side'] .filters {
+  grid-template-columns: repeat(var(--pb-filter-columns, 2), minmax(0, 1fr));
+  gap: 6px;
+}
+
+.body[data-arrangement='side'] .filterButton {
+  min-width: 0;
+  min-height: 0;
+  padding: 6px 4px;
+  border-width: 2px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
+}

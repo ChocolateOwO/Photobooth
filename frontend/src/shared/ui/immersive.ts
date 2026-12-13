@@ -5,7 +5,7 @@ import { useEffect, useSyncExternalStore } from 'react'
  *
  * The booth is the same screen whether a guest opens `/booth` or an organizer runs it from
  * Admin, so it takes the whole display in both cases: the Admin header, the navigation, the
- * "Signed in as" line, the Dummy badge and the page's own scrolling all step aside until the
+ * "Signed in as" line, the Sandbox badge and the page's own scrolling all step aside until the
  * booth is left again. Nested booth screens are counted, so leaving one of them does not undo
  * the mode while another is still on.
  */
