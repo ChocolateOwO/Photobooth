@@ -1,11 +1,16 @@
-import { useActivityToolbarTheme } from './useActivityToolbarTheme'
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useContext, useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { QueryClientContext } from '@tanstack/react-query'
 
+import { themeStyle, type ThemeTokens } from '../../shared/eventTheme/theme'
 import { useApiClient } from '../../shared/api/ApiClientContext'
 import { useEnterImmersive } from '../../shared/ui/immersive'
 import { Reconnecting } from './BoothSafety'
+import { useBoothZoom } from './boothZoom'
 import { useBoothServices } from './boothServices'
 import { BackToActivities } from './BackToActivities'
+import { BoothFooter, type FooterMark } from './BoothFooter'
+import { useActivityToolbarTheme } from './useActivityToolbarTheme'
+import { useBackToActivities } from './useBackToActivities'
 import { useKioskMode, useServerReachable } from './kiosk'
 import styles from './BoothShell.module.css'
 
@@ -22,15 +27,27 @@ import styles from './BoothShell.module.css'
  * not), and when the booth's own server stops answering the screen says so and waits, rather
  * than half-working underneath.
  */
-export function BoothShell({ children }: { children: ReactNode }) {
+export function BoothShell({ children, tokens, startBackground, withMark = true }: {
+  children: ReactNode
+  tokens?: ThemeTokens
+  startBackground?: string | null
+  /** The client's mark at the bottom: from choosing a frame on, not on the start page, which
+   * has the large logo already. */
+  withMark?: boolean
+}) {
   useActivityToolbarTheme()
   useEnterImmersive()
+  const { zoom, tall } = useBoothZoom()
   const api = useApiClient()
   const booth = useBoothServices()
   useKioskMode(!booth.isTest)
   // Any check that is not a healthy answer in time is a miss: no answer at all, a proxy in front
   // of a stopped server (it answers 502), or a server whose database does not answer (503).
   const online = useServerReachable(api.health)
+  // The client's mark at the bottom comes with the event: the menu every booth screen has
+  // already loaded (read from the cache; the screen itself re-renders when it changes).
+  const queries = useContext(QueryClientContext)
+  const footer = queries?.getQueryData<{ footer?: FooterMark }>([...booth.key])?.footer
 
   // While the cover is up, the screen under it stays mounted (the visit, the camera, a photo
   // waiting to be sent) but takes no input at all, not even a key on a focused button; focus
@@ -50,8 +67,24 @@ export function BoothShell({ children }: { children: ReactNode }) {
     }
   }, [online])
 
+  // The way back keeps a strip of its own at the top, so it never covers a screen's title.
+  const back = useBackToActivities(!booth.isTest)
+
   return (
-    <div className={styles.shell} data-testid="booth-shell">
+    <div
+      className={styles.shell}
+      data-testid="booth-shell"
+      data-tall-kiosk={tall ? '' : undefined}
+      data-themed={tokens ? '' : undefined}
+      style={{
+        '--pb-booth-zoom': String(zoom),
+        ...themeStyle(tokens ?? {}),
+        backgroundImage: startBackground
+          ? `linear-gradient(180deg, transparent 7%, #111b2d38 33%, #111b2d21 56%, transparent 82%), url("${startBackground}")`
+          : undefined,
+      } as CSSProperties}
+    >
+      {back && <div className={styles.backBar}><BackToActivities href={back} /></div>}
       <div
         className={styles.screen}
         inert={!online}
@@ -62,7 +95,7 @@ export function BoothShell({ children }: { children: ReactNode }) {
       >
         {children}
       </div>
-      {!booth.isTest && <BackToActivities />}
+      {withMark && <BoothFooter footer={footer} />}
       {!online && <Reconnecting ref={cover} />}
     </div>
   )

@@ -2,7 +2,7 @@
  * The booth's camera, behind one small port.
  *
  * The booth screen never talks to `getUserMedia` itself: it asks a `CameraSource` for a live
- * picture and for single photos. Dummy can therefore run a drawn test camera that needs no
+ * picture and for single photos. Sandbox can therefore run a drawn test camera that needs no
  * hardware and produces a different, predictable photo every time, while the real booth uses the
  * browser camera. Nothing above this file knows which one it got.
  */
@@ -47,8 +47,12 @@ export interface CameraSource {
   open(deviceId?: string): Promise<CameraView>
 }
 
+/** The size of a photo when the camera has not said its own (and of the drawn test camera). */
 export const CAPTURE_WIDTH = 1280
 export const CAPTURE_HEIGHT = 960
+/** What the booth asks a real camera for: 4K, or the nearest the camera can give. */
+export const CAMERA_IDEAL_WIDTH = 3840
+export const CAMERA_IDEAL_HEIGHT = 2160
 const JPEG_QUALITY = 0.95
 
 function problemOf(error: unknown): CameraProblem {
@@ -120,7 +124,7 @@ export class BrowserCamera implements CameraSource {
       }))
   }
 
-  async open(deviceId?: string): Promise<CameraView> {
+  async open(deviceId?: string, captureWidth = CAMERA_IDEAL_WIDTH): Promise<CameraView> {
     if (!navigator.mediaDevices?.getUserMedia) {
       // Browsers hand out cameras only to secure pages (127.0.0.1 counts, a LAN address does not).
       throw new CameraError('insecure', cameraMessage('insecure'))
@@ -129,8 +133,8 @@ export class BrowserCamera implements CameraSource {
     try {
       stream = await navigator.mediaDevices.getUserMedia({
         video: {
-          width: { ideal: CAPTURE_WIDTH },
-          height: { ideal: CAPTURE_HEIGHT },
+          width: { ideal: captureWidth, max: captureWidth },
+          height: { ideal: Math.round(captureWidth * 9 / 16) },
           ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
         },
         audio: false,
@@ -158,12 +162,13 @@ export class BrowserCamera implements CameraSource {
         if (!stream.getVideoTracks().some((track) => track.readyState === 'live')) {
           throw new CameraError('lost', cameraMessage('lost'))
         }
-        drawCover(
-          video,
-          video.videoWidth || CAPTURE_WIDTH,
-          video.videoHeight || CAPTURE_HEIGHT,
-          canvas,
-        )
+        // The whole picture at the camera's own size (4K on a 4K camera): nothing is cut here,
+        // the print crops it to its photo slot.
+        const width = video.videoWidth || CAPTURE_WIDTH
+        const height = video.videoHeight || CAPTURE_HEIGHT
+        canvas.width = width
+        canvas.height = height
+        drawCover(video, width, height, canvas)
         return toJpeg(canvas)
       },
       stop() {
@@ -175,7 +180,7 @@ export class BrowserCamera implements CameraSource {
 }
 
 /**
- * A drawn camera for Dummy: no hardware, and every photo differs from the last one, so tests can
+ * A drawn camera for Sandbox: no hardware, and every photo differs from the last one, so tests can
  * prove that six photos of a strip are six different pictures.
  */
 export class TestCamera implements CameraSource {
@@ -183,7 +188,7 @@ export class TestCamera implements CameraSource {
   private frame = 0
 
   async devices(): Promise<CameraDevice[]> {
-    return [{ id: 'test-camera', label: 'Test camera (Dummy)' }]
+    return [{ id: 'test-camera', label: 'Test camera (Sandbox)' }]
   }
 
   async open(): Promise<CameraView> {
@@ -233,7 +238,8 @@ export class TestCamera implements CameraSource {
 const PC_FRAME_PATH = '/api/booth/camera/frame.jpg'
 const PC_PREVIEW_PAUSE_MS = 60
 const PC_RETRY_PAUSE_MS = 500
-const PC_FAILURES_UNTIL_LOST = 3
+const PC_PREVIEW_LOST_MS = 3500
+const PC_SHOT_RETRY_MS = 250
 
 const pause = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
 
@@ -276,11 +282,27 @@ export class PcCamera implements CameraSource {
     }
   }
 
+  private async capture(): Promise<ImageBitmap> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.still(false)
+      } catch (error) {
+        if (
+          attempt === 3 ||
+          !(error instanceof CameraError) ||
+          (error.problem !== 'missing' && error.problem !== 'lost')
+        ) throw error
+        await pause(PC_SHOT_RETRY_MS)
+      }
+    }
+  }
+
   async open(): Promise<CameraView> {
     const first = await this.still(true) // no picture: the booth says so before any countdown
+    // The live picture keeps the camera's own shape; each photo is the camera's full picture.
     const canvas = document.createElement('canvas')
-    canvas.width = CAPTURE_WIDTH
-    canvas.height = CAPTURE_HEIGHT
+    canvas.width = first.width || CAPTURE_WIDTH
+    canvas.height = first.height || CAPTURE_HEIGHT
     const photoCanvas = document.createElement('canvas')
     const show = (picture: ImageBitmap) => {
       drawCover(picture, picture.width, picture.height, canvas)
@@ -288,7 +310,7 @@ export class PcCamera implements CameraSource {
     }
     show(first)
     let stopped = false
-    let failures = 0
+    let lastPreview = performance.now()
     void (async () => {
       while (!stopped) {
         try {
@@ -298,26 +320,24 @@ export class PcCamera implements CameraSource {
             break
           }
           show(picture)
-          failures = 0
+          lastPreview = performance.now()
           await pause(PC_PREVIEW_PAUSE_MS)
         } catch {
-          failures += 1
           await pause(PC_RETRY_PAUSE_MS)
         }
       }
     })()
     const stream =
       typeof canvas.captureStream === 'function' ? canvas.captureStream(15) : new MediaStream()
-    const live = () => !stopped && failures < PC_FAILURES_UNTIL_LOST
+    const live = () => !stopped && performance.now() - lastPreview < PC_PREVIEW_LOST_MS
     return {
       stream,
       live,
       photo: async () => {
-        if (!live()) throw new CameraError('lost', cameraMessage('lost'))
-        const picture = await this.still(false)
-        const scale = Math.min(picture.width / CAPTURE_WIDTH, picture.height / CAPTURE_HEIGHT)
-        photoCanvas.width = Math.max(1, Math.floor(CAPTURE_WIDTH * scale))
-        photoCanvas.height = Math.max(1, Math.floor(CAPTURE_HEIGHT * scale))
+        if (stopped) throw new CameraError('lost', cameraMessage('lost'))
+        const picture = await this.capture()
+        photoCanvas.width = picture.width || CAPTURE_WIDTH
+        photoCanvas.height = picture.height || CAPTURE_HEIGHT
         drawCover(picture, picture.width, picture.height, photoCanvas)
         picture.close()
         return toJpeg(photoCanvas)
@@ -349,20 +369,22 @@ export class HubAwareBrowserCamera extends BrowserCamera {
     this.fetchSource = fetcher
   }
 
-  private async hubChosen(): Promise<boolean> {
+  private async source(): Promise<{ hub?: boolean; capture_width?: number }> {
     try {
       const response = await this.fetchSource(SOURCE_PATH)
-      if (!response.ok) return false
+      if (!response.ok) return {}
       const body: unknown = await response.json()
-      return typeof body === 'object' && body !== null && (body as { hub?: unknown }).hub === true
+      return typeof body === 'object' && body !== null ? body : {}
     } catch {
-      return false
+      return {}
     }
   }
 
   override async open(deviceId?: string): Promise<CameraView> {
-    if (await this.hubChosen()) return new PcCamera(this.fetchSource).open()
-    return super.open(deviceId)
+    const source = await this.source()
+    if (source.hub === true) return new PcCamera(this.fetchSource).open()
+    const width = source.capture_width
+    return super.open(deviceId, width === 1920 || width === 2048 || width === 2560 ? width : CAMERA_IDEAL_WIDTH)
   }
 }
 

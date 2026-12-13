@@ -23,7 +23,7 @@ MUST_IGNORE = [
     "credentials.json",
     "token.json",
     "server.pem",
-    "backups/dummy.sqlite",
+    "backups/sandbox.sqlite",
     "logs/photobooth.log",
     "storage/captures/a.jpg",
     "frontend/.env.local",

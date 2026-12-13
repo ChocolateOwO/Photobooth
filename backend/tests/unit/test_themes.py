@@ -8,6 +8,7 @@ import random
 import pytest
 from PIL import Image, ImageDraw
 
+from photobooth.modules.frames.builtin import CHRISTMAS_FAMILIES
 from photobooth.modules.themes.domain import (
     CONTRAST_RULES,
     DEFAULT_PRESET,
@@ -68,7 +69,9 @@ def test_at_least_six_complete_accessible_presets() -> None:
     assert DEFAULT_PRESET in PRESETS
     for preset in PRESET_LIST:
         _assert_accessible(preset.tokens)
-        assert preset.frame_family in {"minimal_light", "midnight", "celebration_gold"}
+        assert preset.frame_family in {"minimal_light", "midnight", "celebration_gold"} | {
+            family.id for family in CHRISTMAS_FAMILIES
+        }
     # Coordinated, not all the same: the presets differ in page and button colours.
     assert len({p.tokens["background"] for p in PRESET_LIST}) == len(PRESET_LIST)
     assert len({p.tokens["primary_bg"] for p in PRESET_LIST}) == len(PRESET_LIST)

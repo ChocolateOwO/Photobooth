@@ -33,7 +33,9 @@ class ImageNotSetError(BoothError):
         super().__init__(f"the active event has no {kind} image")
 
 
-StartImageKind = Literal["logo", "background"]
+StartImageKind = Literal["logo", "background", "footer"]
+# The stored picture's own kind: the bottom mark is an uploaded logo too.
+AssetKind = Literal["logo", "background"]
 DEFAULT_START_TEXT = "Start"
 
 
@@ -98,12 +100,23 @@ class StartScreen:
 
 
 @dataclass(frozen=True)
+class Footer:
+    """The client's mark in the band at the bottom of every booth screen."""
+
+    mode: str  # text, image or none (an image that is no longer available falls back to text)
+    text: str
+    image_version: str | None
+    height_pct: int
+
+
+@dataclass(frozen=True)
 class FrameMenu:
     frames: tuple[BoothFrame, ...]
     allow_surprise_me: bool  # already false when fewer than two frames are offered
     theme_tokens: Mapping[str, str]
     start_screen: StartScreen
     countdown_seconds: int
+    footer: Footer = Footer("none", "", None, 10)
 
     @property
     def layouts(self) -> list[str]:
@@ -125,6 +138,11 @@ class EventOffer:
     logo_asset_id: str | None = None
     background_asset_id: str | None = None
     countdown_seconds: int = 5
+    hidden_frames: Sequence[str] = ()  # frames of those sizes this event does not show
+    footer_mode: str = "text"  # the bottom band: the client's words, its picture, or nothing
+    footer_text: str = "a Place on earth ."
+    footer_logo_asset_id: str | None = None
+    footer_height_pct: int = 10
 
 
 @dataclass(frozen=True)
@@ -159,9 +177,9 @@ class EventImage:
 class EventImages(Protocol):
     """The active event's logo/background (from the assets module). None when unavailable."""
 
-    def version(self, asset_id: str, kind: StartImageKind) -> str | None: ...
+    def version(self, asset_id: str, kind: AssetKind) -> str | None: ...
 
-    def image(self, asset_id: str, kind: StartImageKind) -> EventImage | None: ...
+    def image(self, asset_id: str, kind: AssetKind) -> EventImage | None: ...
 
 
 class ActiveEvent(Protocol):
@@ -171,7 +189,7 @@ class ActiveEvent(Protocol):
 
 
 class FrameDirectory(Protocol):
-    def offered(self, layouts: Sequence[str]) -> list[OfferedFrame]:
+    def offered(self, layouts: Sequence[str], hidden: Sequence[str] = ()) -> list[OfferedFrame]:
         """Every valid frame of these layouts, in a stable order (layouts first)."""
         ...
 
@@ -182,6 +200,7 @@ class LayoutDirectory(Protocol):
 
 def layout_label(width_in: float, height_in: float) -> str:
     def number(value: float) -> str:
+        value = round(value, 1)  # a frame uploaded at any size may be 3.6133 in wide
         return str(int(value)) if float(value).is_integer() else f"{value:g}"
 
     return f"{number(width_in)}\u00d7{number(height_in)}"  # 2 by 6 style label

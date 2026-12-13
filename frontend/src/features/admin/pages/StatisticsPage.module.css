@@ -41,7 +41,7 @@
   min-width: 220px;
   padding: 0 12px;
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid var(--pb-color-border);
   background-color: var(--pb-color-surface);
   color: var(--pb-color-text);
   font: inherit;
@@ -166,7 +166,7 @@
   grid-template-columns: repeat(24, minmax(0, 1fr));
   gap: 2px;
   height: 180px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom: 1px solid var(--pb-color-border);
 }
 
 .hourColumn {
@@ -193,7 +193,7 @@
 }
 
 .hourBar[data-empty] {
-  background-color: rgba(255, 255, 255, 0.08);
+  background-color: var(--pb-color-border);
 }
 
 .hourLabel {

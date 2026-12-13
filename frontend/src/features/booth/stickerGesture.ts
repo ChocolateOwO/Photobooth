@@ -48,13 +48,32 @@ export function resizeFrom(
   return { ...start, size: start.size * (distance(centre, to) / before) }
 }
 
-export type HandleKind = 'move' | 'resize' | 'remove'
+/**
+ * The Rotate handle: the sticker turns about its own centre by the angle the pointer has swept
+ * round that centre since it came down. Only `rotation` changes (not the place or the size); the
+ * editor keeps the angle in (-180, 180].
+ */
+export function rotateFrom(
+  start: PlacedSticker,
+  centre: Point,
+  from: Point,
+  to: Point,
+): PlacedSticker {
+  if (distance(centre, from) < 1 || distance(centre, to) < 1) return start
+  return { ...start, rotation: start.rotation + (angle(centre, to) - angle(centre, from)) }
+}
+
+export type HandleKind = 'move' | 'rotate' | 'resize' | 'remove'
+
+/** The handles in reading order (also their order when they line up beside a small sticker). */
+export const HANDLE_ORDER: readonly HandleKind[] = ['move', 'rotate', 'resize', 'remove']
 
 /** Which corner of the sticker each handle is attached to (in the sticker's own turned frame). */
 const CORNERS: Record<HandleKind, Point> = {
   move: { x: -1, y: -1 }, // top left
   remove: { x: 1, y: -1 }, // top right
   resize: { x: 1, y: 1 }, // bottom right
+  rotate: { x: -1, y: 1 }, // bottom left
 }
 
 /**
@@ -78,7 +97,7 @@ export function handleSpots(
   const inside = (value: number, size: number) =>
     size <= 2 * radius ? size / 2 : Math.min(size - radius, Math.max(radius, value))
   const spots = {} as Record<HandleKind, Point>
-  for (const kind of Object.keys(CORNERS) as HandleKind[]) {
+  for (const kind of HANDLE_ORDER) {
     const corner = CORNERS[kind]
     const dx = (corner.x * w) / 2
     const dy = (corner.y * h) / 2
@@ -104,7 +123,7 @@ function apart(spots: Record<HandleKind, Point>, radius: number): boolean {
 /**
  * A sticker too small for its corners, or pushed into a corner of the photo, would get its handles
  * on top of each other. They then line up side by side next to it (above, below, then beside it),
- * still on the photo, in the same order: Move, Resize, Remove. Null if the photo is too small for
+ * still on the photo, in the same order: Move, Rotate, Resize, Remove. Null if the photo is too small for
  * any such row.
  */
 function beside(
@@ -128,14 +147,18 @@ function beside(
   for (const row of rows) {
     const length = row.along === 'x' ? canvas.width : canvas.height
     const across = row.along === 'x' ? canvas.height : canvas.width
-    if (length < 2 * step + 2 * radius) continue
+    const span = (HANDLE_ORDER.length - 1) * step
+    if (length < span + 2 * radius) continue
     const at = Math.min(across - radius, Math.max(radius, row.at))
     if (!fits(row.at, radius, across - radius) && row !== rows[rows.length - 1]) continue
     const middle = row.along === 'x' ? centre.x : centre.y
-    const first = Math.min(length - radius - 2 * step, Math.max(radius, middle - step))
+    const first = Math.min(length - radius - span, Math.max(radius, middle - span / 2))
     const place = (n: number): Point =>
       row.along === 'x' ? { x: first + n * step, y: at } : { x: at, y: first + n * step }
-    return { move: place(0), resize: place(1), remove: place(2) }
+    return Object.fromEntries(HANDLE_ORDER.map((kind, n) => [kind, place(n)])) as Record<
+      HandleKind,
+      Point
+    >
   }
   return null
 }

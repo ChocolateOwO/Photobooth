@@ -1,4 +1,4 @@
-/** Shares the booth's colours and background with the MICE Hub's activity toolbar when the booth runs embedded. */
+/** Shares the booth's colours and backdrop with the MICE activity toolbar when the Hub embeds this booth. */
 
 import { useEffect } from 'react'
 

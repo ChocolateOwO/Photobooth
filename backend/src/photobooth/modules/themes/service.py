@@ -52,7 +52,9 @@ class ThemeService:
         """Every token regenerated from the Button and Text colours (contrast kept)."""
         if set(tokens) != set(TOKEN_KEYS):
             raise ThemeSourceError("The theme must contain every colour.")
-        derived = with_main_colours({k: v.upper() for k, v in tokens.items()}, button, text, exact=exact)
+        derived = with_main_colours(
+            {k: v.upper() for k, v in tokens.items()}, button, text, exact=exact
+        )
         problems = contrast_problems(derived)
         if problems and not exact:
             # Not expected (derivation repairs every pair); never return an unreadable theme.

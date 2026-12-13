@@ -35,7 +35,7 @@ test('shell loads with API OK, then pairs the kiosk', async ({ page, baseURL }) 
   expect(instanceRoot).not.toBe('')
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Photobooth' })).toBeVisible()
-  await expect(page.getByTestId('dummy-badge')).toHaveCount(0)
+  await expect(page.getByTestId('sandbox-badge')).toHaveCount(0)
   await expect(page.getByTestId('health-status')).toHaveText('API OK')
   await expect(page.getByTestId('pairing-status')).toContainText('Kiosk not paired')
 
@@ -47,15 +47,15 @@ test('shell loads with API OK, then pairs the kiosk', async ({ page, baseURL }) 
   await expect(page).toHaveURL(/\/$/) // fragment captured and stripped from the address bar
   expect(new URL(page.url()).hash).toBe('')
   await expect(page.getByTestId('pairing-status')).toHaveText('Kiosk paired')
-  await expect(page.getByTestId('dummy-badge')).toHaveCount(0)
+  await expect(page.getByTestId('sandbox-badge')).toHaveCount(0)
 
   // The key lives only in this origin's storage; the status endpoint reveals nothing but "paired".
-  const stored = await page.evaluate(() => window.localStorage.getItem('photobooth.deviceKey.dummy'))
+  const stored = await page.evaluate(() => window.localStorage.getItem('photobooth.deviceKey.sandbox'))
   expect(stored).toMatch(/^[A-Za-z0-9_-]{40,}$/)
   const statusBody = await page.evaluate(async () => (await fetch('/api/kiosk/status')).text())
   expect(statusBody).not.toContain(stored ?? 'unreachable')
 
-  // A real browser mutation from the Dummy UI origin: Origin header + stored device key.
+  // A real browser mutation from the Sandbox UI origin: Origin header + stored device key.
   const paired = await page.evaluate(async (key) => {
     const response = await fetch('/api/booth/ping', {
       method: 'POST',
@@ -81,8 +81,8 @@ test('shell loads with API OK, then pairs the kiosk', async ({ page, baseURL }) 
   await new Promise<void>((resolve) => hostile.listen(5193, '127.0.0.1', resolve))
   try {
     await page.goto('http://127.0.0.1:5193/steal')
-    const cookieHeader = captured.find((value) => value.includes('pb_device_dummy=')) ?? ''
-    expect(cookieHeader).toContain('pb_device_dummy=')
+    const cookieHeader = captured.find((value) => value.includes('pb_device_sandbox=')) ?? ''
+    expect(cookieHeader).toContain('pb_device_sandbox=')
 
     const attacker = await request.newContext({ baseURL: 'http://127.0.0.1:8112' })
     try {
@@ -114,7 +114,7 @@ test('shell loads with API OK, then pairs the kiosk', async ({ page, baseURL }) 
   )
   await page.goto('http://127.0.0.1:5194/attack')
   const attack = await attackResponse
-  expect((await attack.request().allHeaders())['cookie']).toContain('pb_device_dummy=')
+  expect((await attack.request().allHeaders())['cookie']).toContain('pb_device_sandbox=')
   expect(attack.status()).toBe(403)
 
   await page.goto('/')

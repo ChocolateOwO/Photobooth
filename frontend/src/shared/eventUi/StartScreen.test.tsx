@@ -29,14 +29,14 @@ describe('StartScreen', () => {
     expect(onStart).toHaveBeenCalledTimes(1)
   })
 
-  it('uses the neutral Photobooth mark without a logo, or when the logo fails to load', () => {
+  it("uses the client's logo without an event logo, or when the logo fails to load", () => {
     const { rerender } = render(<StartScreen tokens={TOKENS} startText="" />)
-    expect(screen.getByRole('img', { name: 'Photobooth' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'a Place on earth .' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument() // empty text falls back
 
     rerender(<StartScreen tokens={TOKENS} logoUrl="/missing.png" startText="Start" />)
     fireEvent.error(screen.getByRole('img', { name: 'Event logo' }))
     expect(screen.queryByRole('img', { name: 'Event logo' })).toBeNull()
-    expect(screen.getByRole('img', { name: 'Photobooth' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'a Place on earth .' })).toBeInTheDocument()
   })
 })

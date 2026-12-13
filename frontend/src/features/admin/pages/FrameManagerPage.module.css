@@ -35,7 +35,7 @@
   min-height: 44px;
   padding: 0 18px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid var(--pb-color-border);
   color: var(--pb-color-text);
   font-size: 15px;
   font-weight: 600;
@@ -43,7 +43,7 @@
 }
 
 .backLink:hover {
-  background-color: rgba(255, 255, 255, 0.08);
+  background-color: var(--pb-color-border);
 }
 
 .introText {
@@ -60,7 +60,7 @@
   padding: var(--pb-space);
   border-radius: var(--pb-radius);
   background-color: var(--pb-color-surface);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--pb-color-border);
   min-width: 0;
 }
 
@@ -130,7 +130,7 @@
   min-height: 44px;
   padding: 0 14px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid var(--pb-color-border);
   background-color: var(--pb-color-bg);
   color: var(--pb-color-text);
   font: inherit;
@@ -202,7 +202,7 @@
 }
 
 .warning {
-  color: var(--pb-color-dummy);
+  color: var(--pb-color-sandbox);
   font-size: 14px;
 }
 

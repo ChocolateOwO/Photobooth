@@ -15,7 +15,7 @@ from photobooth.modules.delivery.drive import DriveError
 from photobooth.modules.delivery.drive_setup import LocalDriveSetup
 from tests.integration.test_booth_sessions import booth
 
-KEY = json.dumps({"installed": {"client_id": "id-1", "client_secret": "very-secret"}})
+KEY = json.dumps({"installed": {"client_id": "id-1", "client_secret": "SYNTHETIC-TEST-VALUE"}})
 
 
 def settle(setup: LocalDriveSetup) -> str:
@@ -72,7 +72,7 @@ def test_the_routes_need_an_organizer_and_refuse_a_wrong_file(
     ):
         answer = kiosk_client.post("/api/admin/drive/connect", json=body, headers=_admin)
         assert answer.status_code == 422, (body, answer.text)
-        assert "very-secret" not in answer.text
+        assert "SYNTHETIC-TEST-VALUE" not in answer.text
     assert not (container.settings.config_dir / "google-drive-client.json").exists()
 
 

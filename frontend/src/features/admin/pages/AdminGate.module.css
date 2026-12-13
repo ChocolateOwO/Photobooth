@@ -56,7 +56,7 @@
   min-height: var(--pb-touch-target);
   padding: 0 16px;
   border-radius: var(--pb-radius);
-  border: 2px solid rgba(255, 255, 255, 0.15);
+  border: 2px solid var(--pb-color-border);
   background-color: var(--pb-color-bg);
   color: var(--pb-color-text);
   font: inherit;
@@ -88,3 +88,9 @@
 .submitButton {
   margin-top: 8px;
 }
+
+.card { border:1px solid var(--pb-color-border); box-shadow:0 15px 50px #7653350d; border-radius:22px; padding:36px; }
+.signIn { display:grid; grid-template-columns:minmax(0,550px) minmax(0,430px); gap:60px; align-content:center; justify-content:center; padding:90px 50px 50px; text-align:left; background:radial-gradient(ellipse at 15% 70%,#eddfc9,transparent 65%),var(--pb-color-bg); }
+.intro { align-self:center; }.brand { display:flex; align-items:center; gap:12px; color:var(--pb-color-text); text-decoration:none; font:700 27px Georgia,serif; margin-bottom:48px; }.brand span { font:600 10px 'Segoe UI',sans-serif; letter-spacing:2px; color:var(--pb-color-muted); }.brand svg { color:var(--pb-color-primary); }
+.eyebrow { font-size:9px; font-weight:700; letter-spacing:2px; color:var(--pb-color-primary); margin-bottom:20px; }.intro h2 { font-size:35px; line-height:1.5; letter-spacing:-1px; margin:15px 0; }.intro>p:not(.eyebrow) { color:var(--pb-color-muted); font-size:13px; line-height:1.9; }.art { width:100%; max-height:280px; margin-top:-10px; }.heading { font-size:26px; }.card>.text { font-size:12px; line-height:1.9; }.input { border-width:1px; min-height:52px; border-radius:9px; background:#fff; font-size:15px; }.label { font-size:12px; }.submitButton { border-radius:9px; font-size:14px; min-height:52px; }.card .alert { font-size:13px; }
+@media(max-width:800px) { .signIn { grid-template-columns:minmax(0,440px); padding:85px 24px 35px; gap:26px; }.intro { text-align:center; }.brand { justify-content:center; margin-bottom:25px; }.intro h2,.intro>p,.art { display:none; }.card { padding:28px; }.eyebrow { margin:0; } }

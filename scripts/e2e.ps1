@@ -1,11 +1,11 @@
-# Playwright smoke test against a throwaway e2e instance under %TEMP% (never Dummy data).
+# Playwright smoke test against a throwaway e2e instance under %TEMP% (never Sandbox data).
 # Ports: kiosk 8112, delivery 8114 (bound to 127.0.0.1), vite preview 5192.
-# Playwright browsers are isolated in Dummy\data\playwright-browsers (shared user cache untouched).
+# Playwright browsers are isolated in Sandbox\data\playwright-browsers (shared user cache untouched).
 [CmdletBinding()]
 param([switch] $SkipBuild)
 
 . (Join-Path $PSScriptRoot 'lib\common.ps1')
-Assert-DummyLayout
+Assert-SandboxLayout
 Clear-PhotoboothEnvironment
 $null = Use-Node24
 $python = Get-VenvPython
@@ -21,7 +21,7 @@ $root = Get-ThaiTempRoot -Prefix 'pb-e2e'
 $exitCode = 1
 try {
     $envFile = Join-Path $root 'config\photobooth.env'
-    Invoke-Native $python @('-m', 'photobooth', 'init-env', '--instance', 'dummy', '--profile', 'e2e',
+    Invoke-Native $python @('-m', 'photobooth', 'init-env', '--instance', 'sandbox', '--profile', 'e2e',
         '--instance-root', $root, '--output', $envFile, '--kiosk-port', '8112',
         '--delivery-port', '8114', '--delivery-host', '127.0.0.1')
     Invoke-Native $python @('-m', 'photobooth', 'db-upgrade', '--env-file', $envFile,
@@ -46,7 +46,7 @@ try {
     Invoke-Native $python @((Join-Path $PSScriptRoot 'guards\make_frame_fixtures.py'), $fixtures)
 
     if (-not $SkipBuild) {
-        $env:PHOTOBOOTH_INSTANCE = 'dummy'
+        $env:PHOTOBOOTH_INSTANCE = 'sandbox'
         Invoke-Native 'npm.cmd' @('run', 'build') $frontend
     }
 

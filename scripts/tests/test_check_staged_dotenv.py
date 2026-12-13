@@ -33,7 +33,7 @@ TOKEN = "DRIVE_REFRESH_" + "TOKEN"
     ],
 )
 def test_populated_assignment_forms_rejected_even_in_env_example(repo: Path, line: str) -> None:
-    _stage(repo, ".env.example", "PHOTOBOOTH_INSTANCE=dummy\n" + line + "\n")
+    _stage(repo, ".env.example", "PHOTOBOOTH_INSTANCE=sandbox\n" + line + "\n")
     result = _run(repo)
     assert result.returncode == 1
     assert "[secret-assignment]" in result.stderr

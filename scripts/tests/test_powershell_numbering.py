@@ -41,11 +41,16 @@ def test_no_tags_gives_001(repo: Path) -> None:
 
 
 def test_existing_tag_gives_next_integer(repo: Path) -> None:
-    git(repo, "tag", "-a", "dummy-patch-001-project-foundation", "-m", "x")
+    git(repo, "tag", "-a", "sandbox-patch-001-project-foundation", "-m", "x")
     assert _next_number(repo) == "002"
 
 
 def test_highest_tag_wins_and_other_tags_ignored(repo: Path) -> None:
-    for tag in ("dummy-patch-001-a", "dummy-patch-009-b", "main-release-042", "checkpoint-010-x"):
+    for tag in (
+        "sandbox-patch-001-a",
+        "sandbox-patch-009-b",
+        "main-release-042",
+        "checkpoint-010-x",
+    ):
         git(repo, "tag", "-a", tag, "-m", "x")
     assert _next_number(repo) == "010"

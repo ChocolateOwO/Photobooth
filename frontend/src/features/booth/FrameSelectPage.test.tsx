@@ -43,6 +43,7 @@ function menu(frames: FrameMenu['frames'], surprise = false): FrameMenu {
     theme: { background: '#101418', heading: '#FFFFFF', primary_bg: '#2255CC', primary_text: '#FFFFFF' },
     start_screen: { start_button_text: 'Start', logo_url: null, background_url: null },
     countdown_seconds: 5,
+    footer: { mode: 'none', text: '', image_url: null, height_pct: 10 },
   }
 }
 

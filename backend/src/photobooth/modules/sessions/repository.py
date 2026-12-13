@@ -37,6 +37,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column, sessionmaker
 
 from photobooth.core.db import Base, UtcDateTime
 from photobooth.modules.sessions.domain import (
+    RETAKES_PER_PHOTO,
     BoothSession,
     CaptureAsset,
     CaptureFacts,
@@ -252,6 +253,10 @@ def _snapshot_json(snapshot: ProfileSnapshot) -> str:
             "retake_mode": str(snapshot.retake_mode),
             "delivery_mode": snapshot.delivery_mode,
             "inactivity_timeout_s": snapshot.inactivity_timeout_s,
+            "retakes_per_photo": snapshot.retakes_per_photo,
+            "shot_advance": snapshot.shot_advance,
+            "retake_limit": snapshot.retake_limit,
+            "decorate_seconds": snapshot.decorate_seconds,
             "layouts": [
                 {
                     "template_key": layout.template_key,
@@ -279,6 +284,10 @@ def _snapshot_of(raw: str) -> ProfileSnapshot:
         retake_mode=RetakeMode(str(data["retake_mode"])),
         delivery_mode=str(data["delivery_mode"]),
         inactivity_timeout_s=int(data["inactivity_timeout_s"]),
+        retakes_per_photo=int(data.get("retakes_per_photo", RETAKES_PER_PHOTO)),
+        shot_advance=str(data.get("shot_advance", "auto")),
+        retake_limit=str(data.get("retake_limit", "per_photo")),
+        decorate_seconds=int(data.get("decorate_seconds", 300)),
         layouts=tuple(
             LayoutOffer(
                 template_key=str(entry["template_key"]),

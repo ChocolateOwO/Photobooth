@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -53,20 +53,34 @@ class HostAllowlistMiddleware:
 
 
 class BodySizeLimitMiddleware:
-    """Caps request bodies (declared length and streamed bytes)."""
+    """Caps request bodies (declared length and streamed bytes).
 
-    def __init__(self, app: ASGIApp, max_bytes: int) -> None:
+    `larger` gives chosen path prefixes (the admin uploads, which cap their own files) a higher
+    cap than every other request.
+    """
+
+    def __init__(
+        self, app: ASGIApp, max_bytes: int, larger: Mapping[str, int] | None = None
+    ) -> None:
         self._app = app
         self._max = max_bytes
+        self._larger = dict(larger or {})
+
+    def _cap(self, path: str) -> int:
+        for prefix, cap in self._larger.items():
+            if path == prefix or path.startswith(prefix + "/"):
+                return max(cap, self._max)
+        return self._max
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self._app(scope, receive, send)
             return
+        cap = self._cap(str(scope.get("path", "")))
         declared = dict(scope.get("headers") or []).get(b"content-length")
         if declared is not None:
             try:
-                too_big = int(declared) > self._max
+                too_big = int(declared) > cap
             except ValueError:
                 await _plain_response(send, 400, b"invalid content-length")
                 return
@@ -82,7 +96,7 @@ class BodySizeLimitMiddleware:
             message = await receive()
             if message["type"] == "http.request":
                 received += len(message.get("body", b""))
-                if received > self._max:
+                if received > cap:
                     raise _BodyTooLargeError
             return message
 

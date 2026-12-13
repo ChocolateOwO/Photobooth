@@ -1,8 +1,16 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 
 import type { ThemeTokens } from '../eventTheme/theme'
 import { EventButton, EventScreen } from './EventUi'
 import styles from './StartScreen.module.css'
+import clientLogo from '../../assets/a-place-on-earth-logo.png'
+
+// Guest activity label needs consistent contrast over arbitrary event photography.
+const activityTitleStyle = {
+  '--booth-title-fill': '#111111',
+  '--booth-title-outline': '#ffffff',
+  '--booth-title-glow': '#ffffffb3',
+} as CSSProperties
 
 interface StartScreenProps {
   tokens: ThemeTokens
@@ -10,34 +18,20 @@ interface StartScreenProps {
   logoUrl?: string | null
   /** The profile's Start button text; "Start" when empty. */
   startText: string
+  activityName?: string
   onStart?: () => void
   label?: string
   /** Previews: the button is shown but not in the Tab order. */
   inert?: boolean
 }
 
-/** The neutral Photobooth mark, used when the event has no logo (or it can not be loaded). */
+/** The client's own logo ("a Place on earth ."), used when the event has no logo (or it can not be loaded). */
 function DefaultMark() {
-  return (
-    <svg
-      className={styles.mark}
-      viewBox="0 0 120 120"
-      role="img"
-      aria-label="Photobooth"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={6}
-      strokeLinejoin="round"
-    >
-      <circle cx="60" cy="60" r="54" />
-      <path d="M34 46h14l6-9h12l6 9h14v36H34z" />
-      <circle cx="60" cy="64" r="11" />
-    </svg>
-  )
+  return <img src={clientLogo} alt="a Place on earth ." className={styles.logo} />
 }
 
 /**
- * The participant start screen: the event background, one centred logo and one large Start
+ * The participant start screen: the event background, an optional activity name, a centred logo and a large Start
  * button. Nothing else belongs here (no text fields, messages or examples).
  */
 export function StartScreen({
@@ -45,6 +39,7 @@ export function StartScreen({
   backgroundImageUrl,
   logoUrl,
   startText,
+  activityName,
   onStart,
   label = 'Start screen',
   inert = false,
@@ -59,6 +54,7 @@ export function StartScreen({
       label={label}
     >
       <div className={styles.center} data-testid="start-screen">
+        {activityName && <h1 className={styles.activityName} style={activityTitleStyle}>{activityName}</h1>}
         {showLogo && logoUrl ? (
           <img
             src={logoUrl}

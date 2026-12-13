@@ -11,12 +11,14 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Response
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from pydantic import BaseModel, Field
 
 from photobooth.core.admin_gate import require_admin
 from photobooth.core.web import provide, require_device
-from photobooth.modules.system.service import SystemDetailsService
+from photobooth.modules.system.domain import BRAND_TEXT_MAX
+from photobooth.modules.system.schemas import BrandResponse
+from photobooth.modules.system.service import BrandError, BrandService, SystemDetailsService
 
 router = APIRouter(
     prefix="/api/admin",
@@ -25,6 +27,22 @@ router = APIRouter(
 )
 
 Service = Annotated[SystemDetailsService, Depends(provide(SystemDetailsService))]
+Brands = Annotated[BrandService, Depends(provide(BrandService))]
+
+
+class BrandBody(BaseModel):
+    name: str = Field(min_length=1, max_length=BRAND_TEXT_MAX)
+    tagline: str = Field(default="", max_length=BRAND_TEXT_MAX)
+
+
+@router.put("/brand", response_model=BrandResponse)
+def change_brand(body: BrandBody, service: Brands) -> BrandResponse:
+    """Rename the studio on the start page and in Admin."""
+    try:
+        brand = service.change(body.name, body.tagline)
+    except BrandError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    return BrandResponse(name=brand.name, tagline=brand.tagline)
 
 
 class SystemDetailsResponse(BaseModel):

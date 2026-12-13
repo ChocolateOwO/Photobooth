@@ -22,8 +22,13 @@ BASE = "/api/admin/frames"
 
 
 def custom(frames: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Only the frames an admin uploaded (the built-in library is always there)."""
-    return [frame for frame in frames if not frame["builtin"]]
+    """Only the frames an admin uploaded (the built-in library and the Christmas event frames,
+    which ship with the app, are always there)."""
+    return [
+        frame
+        for frame in frames
+        if not frame["builtin"] and not frame["template_key"].startswith("xmas_")
+    ]
 
 
 def upload(
@@ -245,7 +250,7 @@ def test_frames_require_a_paired_device_and_an_admin_session(
     without_csrf = {k: v for k, v in headers.items() if k != "X-Photobooth-Admin-CSRF"}
     assert kiosk_client.delete(f"{BASE}/{frame['id']}", headers=without_csrf).status_code == 403
 
-    kiosk_client.cookies.delete("pb_admin_dummy", path="/api/admin")
+    kiosk_client.cookies.delete("pb_admin_sandbox", path="/api/admin")
     assert kiosk_client.get(BASE).status_code == 401
     assert kiosk_client.get(f"{BASE}/{frame['id']}").status_code == 401
     assert kiosk_client.get(f"{BASE}/{frame['id']}/content").status_code == 401

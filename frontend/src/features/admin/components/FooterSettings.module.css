@@ -1,0 +1,84 @@
+.layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  align-items: flex-start;
+}
+
+.controls {
+  flex: 1 1 320px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.range {
+  width: 100%;
+}
+
+/* A small portrait booth screen (9:16) with the band at the bottom drawn to scale. */
+.preview {
+  flex: 0 0 auto;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+}
+
+.screen {
+  position: relative;
+  width: 180px;
+  aspect-ratio: 9 / 16;
+  border-radius: 10px;
+  border: 1px solid var(--pb-color-border, currentColor);
+  background: var(--pb-color-surface, transparent);
+  overflow: hidden;
+}
+
+.screenNote {
+  position: absolute;
+  top: 40%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 12px;
+  opacity: 0.55;
+}
+
+.band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 16%;
+  border-top: 1px dashed currentColor;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* The mark: its height is a share of the whole screen, so in the band it is that /16. */
+.mark {
+  height: calc(var(--footer-h) / 16 * 100%);
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 8%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+}
+
+.picture {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.missing {
+  font-size: 10px;
+  opacity: 0.6;
+}

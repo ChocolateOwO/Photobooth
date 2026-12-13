@@ -1,0 +1,66 @@
+{
+  "key": "xmas_anniversary_trio",
+  "version": 1,
+  "name": "Christmas Anniversary Trio (3 shots)",
+  "physical": {
+    "width_in": 4.0,
+    "height_in": 5.0
+  },
+  "dpi": 300,
+  "canvas": {
+    "width": 1200,
+    "height": 1500
+  },
+  "orientation": "portrait",
+  "photos_per_output": 3,
+  "captures_per_session": 3,
+  "outputs_per_session": 1,
+  "output_capture_groups": [
+    [
+      1,
+      2,
+      3
+    ]
+  ],
+  "slots": [
+    {
+      "index": 1,
+      "x": 97,
+      "y": 740,
+      "w": 454,
+      "h": 631,
+      "fit": "cover",
+      "anchor": "center"
+    },
+    {
+      "index": 2,
+      "x": 613,
+      "y": 79,
+      "w": 485,
+      "h": 572,
+      "fit": "cover",
+      "anchor": "center"
+    },
+    {
+      "index": 3,
+      "x": 613,
+      "y": 703,
+      "w": 485,
+      "h": 461,
+      "fit": "cover",
+      "anchor": "center"
+    }
+  ],
+  "safe_area_inset": 36,
+  "bleed": 0,
+  "branding_area": null,
+  "frame_rules": {
+    "format": "PNG",
+    "mode": "RGBA",
+    "exact_size": true,
+    "max_bytes": 10485760,
+    "color": "sRGB or untagged",
+    "slot_min_transparency": 0.95,
+    "animated": false
+  }
+}

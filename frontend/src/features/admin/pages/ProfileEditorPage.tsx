@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import {
   AdminApiError,
   COUNTDOWN_LIMITS,
+  FOOTER_LIMITS,
   INACTIVITY_LIMITS,
   newProfileSettings,
   presetTheme,
@@ -27,6 +28,7 @@ import {
   useUpdateProfile,
 } from '../api/hooks'
 import { AssetPicker } from '../components/AssetPicker'
+import { FooterSettings } from '../components/FooterSettings'
 import { CountdownControl } from '../components/CountdownControl'
 import { EventPreview } from '../components/EventPreview'
 import { PhotoSizesSelector } from '../components/PhotoSizesSelector'
@@ -69,6 +71,37 @@ function validateSettings(settings: ProfileSettings): FieldProblem[] {
     problems.push({
       fieldId: 'field-countdown',
       message: `Countdown must be a whole number from ${COUNTDOWN_LIMITS.min} to ${COUNTDOWN_LIMITS.max} seconds.`,
+    })
+  }
+  const footerHeight = settings.footer_height_pct ?? FOOTER_LIMITS.default
+  if (
+    !Number.isInteger(footerHeight) ||
+    footerHeight < FOOTER_LIMITS.min ||
+    footerHeight > FOOTER_LIMITS.max
+  ) {
+    problems.push({
+      fieldId: 'field-footer-height',
+      message: `The bottom logo height must be ${FOOTER_LIMITS.min}–${FOOTER_LIMITS.max}% of the screen.`,
+    })
+  }
+  if (settings.footer_mode === 'image' && !settings.footer_logo_asset_id) {
+    problems.push({
+      fieldId: 'asset-input-footer',
+      message: 'Upload the bottom logo picture, or choose words or nothing.',
+    })
+  }
+  const decorate = settings.decorate_seconds
+  if (!Number.isInteger(decorate) || decorate < 30 || decorate > 900) {
+    problems.push({
+      fieldId: 'field-decorate-seconds',
+      message: 'Decorating time must be a whole number from 30 to 900 seconds.',
+    })
+  }
+  const retakes = settings.retakes_per_photo
+  if (settings.retake_mode !== 'none' && (!Number.isInteger(retakes) || retakes < 1 || retakes > 10)) {
+    problems.push({
+      fieldId: 'field-retakes-per-photo',
+      message: 'Retakes per photo must be a whole number from 1 to 10.',
     })
   }
   return problems
@@ -157,14 +190,15 @@ function ProfileEditorForm({
   const [currentRevision, setCurrentRevision] = useState<number>(() => initialRevision)
   const [isSaving, setIsSaving] = useState(false)
   // Saving while an image upload is in flight would store the previous asset id.
-  const [uploading, setUploading] = useState({ logo: false, background: false })
+  const [uploading, setUploading] = useState({ logo: false, background: false, footer: false })
   const extractMutation = useExtractTheme()
   // Every extraction gets a number; a theme edit or a newer background invalidates older ones, so
   // a late answer never overwrites a newer choice (P5R-002).
   const extractionSeq = useRef(0)
   const [pendingExtraction, setPendingExtraction] = useState<number | null>(null)
   // Saving mid-upload would store the previous asset; mid-extraction, the previous theme.
-  const uploadPending = uploading.logo || uploading.background || pendingExtraction !== null
+  const uploadPending =
+    uploading.logo || uploading.background || uploading.footer || pendingExtraction !== null
   const [themeHistory, setThemeHistory] = useState<EventTheme[]>([])
   const [extractError, setExtractError] = useState<string | null>(null)
   const themeRef = useRef(initialSettings.theme)
@@ -545,11 +579,21 @@ function ProfileEditorForm({
           )}
         </section>
 
+        <FooterSettings
+          settings={settings}
+          onChange={(change) => setSettings((current) => ({ ...current, ...change }))}
+          onUploadingChange={(active) => setUploading((u) => ({ ...u, footer: active }))}
+          disabled={isDeleted || isSaving}
+          heightError={fieldError('field-footer-height')}
+        />
+
         <PhotoSizesSelector
           templates={templates}
           frames={frames}
           value={settings.enabled_layouts}
           onChange={(layouts) => setSettings((current) => ({ ...current, enabled_layouts: layouts }))}
+          hidden={settings.hidden_frames ?? []}
+          onHiddenChange={(hidden) => setSettings((current) => ({ ...current, hidden_frames: hidden }))}
           disabled={isDeleted}
           loadFailed={framesQuery.isError}
           onRetry={() => {
@@ -621,6 +665,72 @@ function ProfileEditorForm({
             </p>
           </div>
 
+          <fieldset className={styles.fieldset} disabled={isDeleted} aria-describedby="help-advance">
+            <legend className={styles.legend}>How each photo starts</legend>
+            <label className={styles.radioLabel}>
+              <input
+                type="radio"
+                name="shot_advance"
+                value="auto"
+                checked={settings.shot_advance === 'auto'}
+                onChange={() => setSettings((current) => ({ ...current, shot_advance: 'auto' }))}
+                className={styles.radio}
+              />
+              By itself (the next countdown starts right after each photo)
+            </label>
+            <label className={styles.radioLabel}>
+              <input
+                type="radio"
+                name="shot_advance"
+                value="tap"
+                checked={settings.shot_advance === 'tap'}
+                onChange={() => setSettings((current) => ({ ...current, shot_advance: 'tap' }))}
+                className={styles.radio}
+              />
+              The guest presses Start before each photo
+            </label>
+            <label className={styles.radioLabel}>
+              <input
+                type="radio"
+                name="shot_advance"
+                value="first"
+                checked={settings.shot_advance === 'first'}
+                onChange={() => setSettings((current) => ({ ...current, shot_advance: 'first' }))}
+                className={styles.radio}
+              />
+              The guest presses Start for the first photo; the others start by themselves
+            </label>
+          </fieldset>
+          <p id="help-advance" className={styles.helperText}>
+            Pressing Start gives guests time to get ready, or to change pose between photos.
+          </p>
+
+          <div className={styles.field}>
+            <label htmlFor="field-decorate-seconds" className={styles.label}>
+              Decorating time (seconds)
+            </label>
+            <input
+              id="field-decorate-seconds"
+              type="number"
+              min={30}
+              max={900}
+              placeholder="180"
+              {...fieldProps('field-decorate-seconds', 'help-decorate')}
+              value={settings.decorate_seconds === 0 ? '' : settings.decorate_seconds}
+              onChange={(e) => {
+                const num = parseInt(e.target.value, 10)
+                setSettings((current) => ({ ...current, decorate_seconds: isNaN(num) ? 0 : num }))
+              }}
+              className={styles.input}
+              disabled={isDeleted}
+            />
+            {fieldError('field-decorate-seconds')}
+            <p id="help-decorate" className={styles.helperText}>
+              Guests see the time left; when it runs out the photos are made as they are (30–900,
+              default 300, 5 minutes).
+            </p>
+          </div>
+
           <Switch
             checked={settings.allow_surprise_me}
             disabled={isDeleted}
@@ -676,6 +786,66 @@ function ProfileEditorForm({
           <p id="help-retakes" className={styles.helperText}>
             Choose whether guests may redo photos before their result is made.
           </p>
+          {settings.retake_mode !== 'none' && (
+            <div className={styles.field}>
+              <label htmlFor="field-retakes-per-photo" className={styles.label}>
+                {settings.retake_limit === 'total' ? 'Retakes allowed per visit' : 'Retakes allowed per photo'}
+              </label>
+              <input
+                id="field-retakes-per-photo"
+                type="number"
+                min={1}
+                max={10}
+                {...fieldProps('field-retakes-per-photo', 'help-retakes-count')}
+                value={settings.retakes_per_photo === 0 ? '' : settings.retakes_per_photo}
+                onChange={(e) => {
+                  const num = parseInt(e.target.value, 10)
+                  setSettings((current) => ({ ...current, retakes_per_photo: isNaN(num) ? 0 : num }))
+                }}
+                className={styles.input}
+                disabled={isDeleted}
+              />
+              {fieldError('field-retakes-per-photo')}
+              <p id="help-retakes-count" className={styles.helperText}>
+                Guests see how many retakes are left (1–10).
+              </p>
+            </div>
+          )}
+          {settings.retake_mode !== 'none' && (
+            <fieldset
+              className={styles.fieldset}
+              disabled={isDeleted}
+              aria-describedby="help-retake-limit"
+            >
+              <legend className={styles.legend}>Count retakes</legend>
+              <label className={styles.radioLabel}>
+                <input
+                  type="radio"
+                  name="retake_limit"
+                  value="per_photo"
+                  checked={settings.retake_limit !== 'total'}
+                  onChange={() => setSettings((current) => ({ ...current, retake_limit: 'per_photo' }))}
+                  className={styles.radio}
+                />
+                Per photo: each photo may be taken again that many times
+              </label>
+              <label className={styles.radioLabel}>
+                <input
+                  type="radio"
+                  name="retake_limit"
+                  value="total"
+                  checked={settings.retake_limit === 'total'}
+                  onChange={() => setSettings((current) => ({ ...current, retake_limit: 'total' }))}
+                  className={styles.radio}
+                />
+                For the whole visit: the photos share that many retakes
+              </label>
+              <p id="help-retake-limit" className={styles.helperText}>
+                With 2 retakes per photo, a guest with 4 photos may retake up to 8 times; with 2 for
+                the whole visit, 2 times in all.
+              </p>
+            </fieldset>
+          )}
 
           <RetentionChoice
             value={settings.retention_policy_id ?? null}

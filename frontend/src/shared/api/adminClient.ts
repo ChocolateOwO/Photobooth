@@ -72,7 +72,7 @@ export const ADMIN_CSRF_HEADER = 'X-Photobooth-Admin-CSRF'
 
 /** Limits enforced by the backend (Phase 3); the UI checks them first for friendlier messages. */
 export const ASSET_LIMITS: Record<'logo' | 'background', { maxBytes: number; maxSide: number }> = {
-  logo: { maxBytes: 5 * 1024 * 1024, maxSide: 4096 },
+  logo: { maxBytes: 512 * 1024 * 1024, maxSide: 65535 },
   background: { maxBytes: 12 * 1024 * 1024, maxSide: 7680 },
 }
 /** Only these two kinds are uploaded through /api/admin/assets; frames have their own routes. */
@@ -81,7 +81,20 @@ export const ACCEPTED_IMAGE_TYPES = ['image/png', 'image/jpeg'] as const
 export const INACTIVITY_LIMITS = { min: 30, max: 900 } as const
 export const COUNTDOWN_LIMITS = { min: 1, max: 10, default: 5 } as const
 /** Frame rules from the approved templates (the server checks them again). */
-export const FRAME_LIMITS = { maxBytes: 10 * 1024 * 1024, mime: 'image/png' } as const
+export const FRAME_LIMITS = { maxBytes: 25 * 1024 * 1024, mime: 'image/png' } as const
+/** Upload with this layout: any size, and each transparent hole becomes a photo. */
+export const ANY_SIZE_LAYOUT = 'auto'
+/**
+ * The client's mark in the band at the bottom of the booth screens. Height is a share of the
+ * screen height; the band under the raised controls is 16 %, so the mark never leaves it.
+ */
+export const FOOTER_LIMITS = {
+  min: 4,
+  max: 16,
+  default: 10,
+  textMax: 60,
+  defaultText: 'a Place on earth .',
+} as const
 export const TEXT_LIMITS = { name: 80, title: 120, subtitle: 240, startButtonText: 40 } as const
 
 export type AdminErrorKind =
@@ -447,6 +460,11 @@ export function createAdminApiClient(
       }),
     retentionRuns: () => send<RetentionRun[]>('GET', '/api/admin/retention/runs'),
     systemDetails: () => send<SystemDetails>('GET', '/api/admin/system'),
+    /** The studio's own name on the start page and in Admin. */
+    changeBrand: (name: string, tagline: string) =>
+      send<{ name: string; tagline: string }>('PUT', '/api/admin/brand', {
+        json: { name, tagline },
+      }),
     /** Google Drive: the connection, and the folder each event saves to. */
     driveStatus: () => send<DriveStatus>('GET', '/api/admin/drive'),
     connectDrive: (clientJson: string, folderUrl: string) =>
@@ -463,6 +481,8 @@ export function createAdminApiClient(
     pcCameras: () => send<PcCamera[]>('GET', '/api/admin/screen/cameras'),
     choosePcCamera: (index: number | null) =>
       send<ScreenDetails>('PUT', '/api/admin/screen/camera', { json: { index } }),
+    chooseCaptureWidth: (captureWidth: number) =>
+      send<ScreenDetails>('PUT', '/api/admin/screen/camera', { json: { capture_width: captureWidth } }),
     /** A new six-digit code to type on the TV (replaces the previous one). */
     tvCode: () => send<TvCode>('POST', '/api/admin/screen/tv-code'),
     /** A deleted event for good, with its visits: a dry run counts only. */
@@ -501,6 +521,15 @@ export function newProfileSettings(theme: EventTheme, layouts: string[]): Profil
     mirror: true,
     inactivity_timeout_s: 120,
     retake_mode: 'per_photo',
+    retakes_per_photo: 2,
+    retake_limit: 'per_photo',
+    shot_advance: 'first',
+    decorate_seconds: 300,
+    hidden_frames: [],
+    footer_mode: 'text',
+    footer_text: FOOTER_LIMITS.defaultText,
+    footer_logo_asset_id: null,
+    footer_height_pct: FOOTER_LIMITS.default,
     delivery_mode: 'local_link',
   }
 }

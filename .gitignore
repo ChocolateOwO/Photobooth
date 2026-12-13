@@ -41,3 +41,10 @@ test-results/
 blob-report/
 # setuptools metadata from editable installs
 *.egg-info/
+
+# Local workspace runtime, downloaded tools and test caches
+/.local/
+admin-password*.txt
+google-drive.json
+google-drive-client.json
+google-drive-folder.txt

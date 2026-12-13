@@ -33,6 +33,16 @@ class SqlAppMetaRepository(AppMetaRepository):
             ).one()
         return str(row[0])
 
+    def put(self, key: str, value: str) -> None:
+        with self._engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO app_meta (key, value) VALUES (:key, :value) "
+                    "ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+                ),
+                {"key": key, "value": value},
+            )
+
     def ping(self) -> bool:
         try:
             with self._engine.connect() as conn:

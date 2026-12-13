@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 
+from photobooth.core.kiosk_pairing import DEVICE_COOKIE_MAX_AGE_SECONDS
 from photobooth.core.web import (
     DeviceCookieSettings,
     is_device_paired,
@@ -72,6 +73,7 @@ def pair(
         httponly=True,
         samesite="strict",
         path="/",
+        max_age=DEVICE_COOKIE_MAX_AGE_SECONDS,
     )
     return response
 

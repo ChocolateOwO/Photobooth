@@ -10,8 +10,9 @@ import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Request, status
+from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -21,9 +22,17 @@ from starlette.responses import Response as StarletteResponse
 from photobooth import __version__
 from photobooth.core.config import KIOSK_ALLOWED_HOSTS
 from photobooth.core.host_guard import BodySizeLimitMiddleware, HostAllowlistMiddleware
-from photobooth.core.web import REGISTRY_STATE_KEY, ServiceRegistry, is_device_paired
+from photobooth.core.web import (
+    REGISTRY_STATE_KEY,
+    DeviceCookieSettings,
+    ServiceRegistry,
+    is_device_paired,
+    is_screen_request,
+    provide,
+)
 from photobooth.modules.activity.api import AdminAudit, registry_service
 from photobooth.modules.activity.api import router as activity_router
+from photobooth.modules.assets.api import MAX_UPLOAD_BODY as ASSET_UPLOAD_BODY
 from photobooth.modules.assets.api import router as assets_router
 from photobooth.modules.auth.api import router as admin_auth_router
 from photobooth.modules.booth.admin_api import router as booth_test_menu_router
@@ -32,6 +41,7 @@ from photobooth.modules.decorations.api import router as decorations_router
 from photobooth.modules.delivery.api import router as delivery_router
 from photobooth.modules.delivery.drive_setup_api import router as drive_setup_router
 from photobooth.modules.event_profiles.api import router as profiles_router
+from photobooth.modules.frames.api import MAX_UPLOAD_BODY as FRAME_UPLOAD_BODY
 from photobooth.modules.frames.api import router as frames_router
 from photobooth.modules.kiosk.api import booth_router, pairing_router, status_router
 from photobooth.modules.rendering.api import router as rendering_router
@@ -96,7 +106,12 @@ def create_kiosk_app(registry: ServiceRegistry, options: KioskAppOptions) -> Fas
     # Outermost first: Host check runs before anything else, then the body cap.
     # Innermost: it sees which admin route answered, after the change has succeeded.
     app.add_middleware(AdminAudit, service=registry_service)
-    app.add_middleware(BodySizeLimitMiddleware, max_bytes=options.max_request_bytes)
+    # Pictures and frames are checked by their own upload routes, so they may be larger.
+    app.add_middleware(
+        BodySizeLimitMiddleware,
+        max_bytes=options.max_request_bytes,
+        larger={"/api/admin/assets": ASSET_UPLOAD_BODY, "/api/admin/frames": FRAME_UPLOAD_BODY},
+    )
     app.add_middleware(HostAllowlistMiddleware, allowed_hosts=options.allowed_hosts)
     return app
 
@@ -107,6 +122,23 @@ def _mount_spa(app: FastAPI, dist: Path, hub_admin_entry: str | None = None) -> 
         app.mount("/assets", StaticFiles(directory=assets), name="assets")
     index = dist / "index.html"
     dist_real = dist.resolve()
+
+    if hub_admin_entry:
+
+        @app.post("/kiosk/recover-admin", include_in_schema=False)
+        def recover_admin(
+            request: Request,
+            cookies: Annotated[DeviceCookieSettings, Depends(provide(DeviceCookieSettings))],
+        ) -> Response:
+            # This only clears a stale cookie. Hub still authorizes and issues the new pairing.
+            if (
+                is_screen_request(request)
+                or request.headers.get("origin") not in cookies.allowed_origins
+            ):
+                raise HTTPException(status.HTTP_403_FORBIDDEN)
+            response = Response(status_code=204, headers={"Cache-Control": "no-store"})
+            response.delete_cookie(cookies.cookie_name, httponly=True, samesite="strict")
+            return response
 
     @app.get("/{path:path}", include_in_schema=False, response_model=None)
     def spa(path: str, request: Request) -> FileResponse | RedirectResponse:

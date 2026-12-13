@@ -64,7 +64,7 @@
   min-height: 44px;
   padding: 0 12px;
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid var(--pb-color-border);
   background-color: var(--pb-color-bg);
   color: var(--pb-color-text);
   font: inherit;
@@ -119,7 +119,7 @@
 .table td {
   padding: 8px 10px;
   text-align: left;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--pb-color-border);
 }
 
 .table thead th {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
 
 import {
   ApiError,
@@ -19,6 +20,7 @@ import { useBoothMenu } from './boothMenu'
 import { useBoothServices } from './boothServices'
 import { LEAVE_DEADLINE_MS, settleWithin } from './kiosk'
 import { DecoratedPhoto } from './DecoratedPhoto'
+import { arrangement, sideTools, together } from './decorateArrangement'
 import { FilterSwatch } from './FilterSwatch'
 import { FinishDialog } from './FinishDialog'
 import {
@@ -31,6 +33,7 @@ import {
 } from './decorationEditor'
 import { useIdleTimeout, useKeepAlive } from './useIdleTimeout'
 import styles from './DecoratePage.module.css'
+import { WaitingMessages } from './WaitingMessages'
 import { newKey } from '../../shared/random/newKey'
 
 /**
@@ -182,6 +185,31 @@ export function DecoratePage() {
     }
   }, [api, booth, confirming, session, stage])
 
+  // ---- the decorating time the event allows ------------------------------------------------
+  // When it runs out, the photos are made with whatever is on screen (no question asked).
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(null)
+  const timeUp = useRef(false)
+  const editing = stage === 'editing'
+  const allowed = session?.decorate_seconds
+  // The clock starts once, when decorating starts.
+  useEffect(() => {
+    if (!editing || !allowed) return undefined
+    const deadline = Date.now() + allowed * 1000
+    const tick = () => setSecondsLeft(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)))
+    tick()
+    const timer = window.setInterval(tick, 500)
+    return () => window.clearInterval(timer)
+  }, [editing, allowed])
+  useEffect(() => {
+    if (secondsLeft !== 0 || stage !== 'editing' || timeUp.current) return
+    timeUp.current = true
+    dispatch({ type: 'commit' })
+    setConfirming(shown(editor))
+  }, [editor, secondsLeft, stage])
+  useEffect(() => {
+    if (timeUp.current && confirming) void finish()
+  }, [confirming, finish])
+
   // ---- what is on screen -----------------------------------------------------------------
   const tokens = menu.isSuccess ? menu.data.theme : {}
   // While the guest is asked to confirm, the screen shows exactly what will be made.
@@ -201,8 +229,53 @@ export function DecoratePage() {
   )
   const many = outputs.length > 1
 
+  // ---- photos beside the tools or above them: whichever shows the photos larger here --------
+  const [room, setRoom] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }))
+  const observer = useRef<ResizeObserver | null>(null)
+  const measureBody = useCallback((body: HTMLDivElement | null) => {
+    observer.current?.disconnect()
+    observer.current = null
+    if (!body || typeof ResizeObserver === 'undefined') return
+    const measure = () => {
+      // Layout pixels, like the tools' minimum width (the booth may be zoomed).
+      if (body.clientWidth > 0 && body.clientHeight > 0) {
+        setRoom({ width: body.clientWidth, height: body.clientHeight })
+      }
+    }
+    observer.current = new ResizeObserver(measure)
+    observer.current.observe(body)
+    measure()
+  }, [])
+  const arranged = arrangement(outputs, room)
+  const beside = arranged === 'side' ? sideTools(outputs, room) : null
+
+  // Each photo gets exactly its own shape at the largest size the photo area allows, so the
+  // marked photo's outline is the photo itself (not a taller box around it).
+  const [photoArea, setPhotoArea] = useState<{ width: number; height: number } | null>(null)
+  const areaObserver = useRef<ResizeObserver | null>(null)
+  const measureArea = useCallback((list: HTMLUListElement | null) => {
+    areaObserver.current?.disconnect()
+    areaObserver.current = null
+    if (!list || typeof ResizeObserver === 'undefined') return
+    const measure = () => {
+      // Layout pixels (clientWidth), not getBoundingClientRect: the booth may be zoomed, and
+      // the sizes set below are layout pixels too.
+      const gap = parseFloat(getComputedStyle(list).columnGap) || 0
+      const width = list.clientWidth - gap * (list.children.length - 1)
+      if (width > 0 && list.clientHeight > 0) setPhotoArea({ width, height: list.clientHeight })
+    }
+    areaObserver.current = new ResizeObserver(measure)
+    areaObserver.current.observe(list)
+    measure()
+  }, [])
+  const all = together(outputs)
+  const fit =
+    photoArea && all.width > 0 && all.height > 0
+      ? Math.min(photoArea.width / all.width, photoArea.height / all.height)
+      : null
+
   return (
-    <BoothShell>
+    <BoothShell tokens={tokens}>
       <EventScreen tokens={tokens} className={styles.screen} label="Decorate your photos">
         {(stage === 'loading' || stage === 'making') && (
           <div className={styles.making} role="status" data-testid="making-photos">
@@ -210,6 +283,7 @@ export function DecoratePage() {
             <EventHeading level={1}>
               {stage === 'making' ? 'Making your photos…' : 'Getting your photos…'}
             </EventHeading>
+            {stage === 'making' && <WaitingMessages />}
           </div>
         )}
 
@@ -226,14 +300,45 @@ export function DecoratePage() {
           <>
             <div className={styles.header}>
               <EventHeading level={1}>Decorate your photos</EventHeading>
+              {secondsLeft !== null && (
+                <p
+                  className={styles.timeLeft}
+                  data-testid="decorate-time-left"
+                  data-low={secondsLeft <= 15 ? '' : undefined}
+                  role="timer"
+                  aria-live={secondsLeft <= 15 ? 'polite' : 'off'}
+                >
+                  {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')} left
+                </p>
+              )}
               <EventText muted>
                 Tap a sticker to add it, then drag it to move it. Use its corner handles to
                 resize or remove it, or pinch to resize and turn it.
               </EventText>
             </div>
 
-            <div className={styles.body}>
-              <ul className={styles.outputs} data-count={outputs.length} aria-label="Your photos">
+            <div
+              className={styles.body}
+              ref={measureBody}
+              data-arrangement={arranged}
+              data-tool-columns={beside?.columns}
+              data-testid="decorate-body"
+              style={
+                beside
+                  ? ({
+                      '--pb-side-tools': `${beside.width}px`,
+                      '--pb-tool-columns': String(beside.columns),
+                      '--pb-filter-columns': String(beside.filterColumns),
+                    } as CSSProperties)
+                  : undefined
+              }
+            >
+              <ul
+                className={styles.outputs}
+                data-count={outputs.length}
+                aria-label="Your photos"
+                ref={measureArea}
+              >
                 {outputs.map((output) => {
                   const index = output.output_index
                   return (
@@ -241,6 +346,15 @@ export function DecoratePage() {
                       key={index}
                       className={styles.output}
                       data-active={!many || index === active ? '' : undefined}
+                      style={
+                        fit
+                          ? {
+                              width: Math.floor(output.width * fit),
+                              height: Math.floor(output.height * fit),
+                              flex: '0 0 auto',
+                            }
+                          : undefined
+                      }
                     >
                       <DecoratedPhoto
                         output={output}
@@ -259,6 +373,7 @@ export function DecoratePage() {
                         }}
                         onMove={(sticker) => dispatch({ type: 'move', sticker })}
                         onMoveEnd={() => dispatch({ type: 'commit' })}
+                        onRotate={(degrees) => dispatch({ type: 'rotate', degrees })}
                         onRemove={() => dispatch({ type: 'remove' })}
                       />
                     </li>

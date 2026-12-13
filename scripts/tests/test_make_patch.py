@@ -13,7 +13,7 @@ import pytest
 from helpers import SCRIPTS, commit_file, git, new_repo, remove_tree
 
 TOOL = SCRIPTS / "patchtool" / "make_patch.py"
-NAME = "dummy-patch-001-project-foundation"
+NAME = "sandbox-patch-001-project-foundation"
 
 
 @pytest.fixture

@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
 import { FakeAdminServer } from '../testing/fakeAdminServer'
@@ -34,5 +35,23 @@ describe('System', () => {
     const health = await screen.findByRole('region', { name: 'Health' })
     expect(within(health).getByText('Not answering')).toBeInTheDocument()
     expect(within(health).getByText(/low, clean up or free space/)).toBeInTheDocument()
+  })
+
+  it('renames the studio on the start page and in Admin', async () => {
+    const server = new FakeAdminServer()
+    server.signedIn = true
+    renderAdmin('/admin/system', { server })
+    const panel = await screen.findByRole('region', { name: 'Studio name' })
+    const name = within(panel).getByLabelText(/Name/)
+    const second = within(panel).getByLabelText(/Second line/)
+    expect(name).toHaveValue('APOE')
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Happy Snap')
+    await userEvent.clear(second)
+    await userEvent.click(within(panel).getByRole('button', { name: 'Save name' }))
+    expect(await within(panel).findByText('Saved.')).toBeInTheDocument()
+    expect(server.brand).toEqual({ name: 'Happy Snap', tagline: '' })
+    // The Admin header shows the new name at once.
+    expect(screen.getByRole('link', { name: 'Happy Snap overview' })).toBeInTheDocument()
   })
 })

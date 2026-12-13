@@ -580,7 +580,7 @@ def test_the_token_never_reaches_the_database_or_a_backup(
     device, body = delivered(kiosk_client, container)
     token = token_of(link(kiosk_client, device, body["id"])["url"])
     record = SqliteBackupService(container.settings.backups_dir).create_backup(
-        container.settings.db_path, "dummy"
+        container.settings.db_path, "sandbox"
     )
     container.engine.dispose()  # flush WAL pages so every byte is on disk too
     files = [

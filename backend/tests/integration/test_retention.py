@@ -229,8 +229,8 @@ def test_old_activity_temp_files_backups_and_logs_go_and_nothing_else(
     temp = file(settings.storage_dir / "captures" / "s" / ".a.jpg.0123456789ab.tmp")
     keep_temp = file(settings.storage_dir / "captures" / "s" / ".b.jpg.0123456789ab.tmp", old=False)
     photo = file(settings.storage_dir / "captures" / "s" / "photo.jpg")  # not a temp file
-    old_backup = file(settings.backups_dir / "dummy-20260901T000000Z-aaaaaa-0010.sqlite")
-    newest = file(settings.backups_dir / "dummy-20260902T000000Z-bbbbbb-0010.sqlite")
+    old_backup = file(settings.backups_dir / "sandbox-20260901T000000Z-aaaaaa-0010.sqlite")
+    newest = file(settings.backups_dir / "sandbox-20260902T000000Z-bbbbbb-0010.sqlite")
     os.utime(newest, (month_ago + 60, month_ago + 60))  # old too, but the newest: it stays
     rotated = file(settings.logs_dir / "photobooth.log.1")
     launcher = file(settings.logs_dir / "backend-console.out.log")  # held open by the launcher
@@ -567,27 +567,27 @@ def test_partial_backups_ledger_and_symlinks_are_handled(
     backups = container.settings.backups_dir
     backups.mkdir(parents=True, exist_ok=True)
     month_ago = time.time() - 30 * 24 * 3600
-    partial = backups / "dummy-20260901T000000Z-cccccc-0011.sqlite.partial"
+    partial = backups / "sandbox-20260901T000000Z-cccccc-0011.sqlite.partial"
     partial.write_bytes(b"half a backup")
     os.utime(partial, (month_ago, month_ago))
-    old = backups / "dummy-20260901T000000Z-aaaaaa-0011.sqlite"
+    old = backups / "sandbox-20260901T000000Z-aaaaaa-0011.sqlite"
     old.write_bytes(b"old")
     os.utime(old, (month_ago, month_ago))
-    newest = backups / "dummy-20260902T000000Z-bbbbbb-0011.sqlite"
+    newest = backups / "sandbox-20260902T000000Z-bbbbbb-0011.sqlite"
     newest.write_bytes(b"newest")
     os.utime(newest, (month_ago + 60, month_ago + 60))
     outside = tmp_path / "elsewhere.sqlite"
     outside.write_bytes(b"not ours")
     # No symlink rights on this machine: the rest still proves the point.
     with contextlib.suppress(OSError):
-        (backups / "dummy-20261231T000000Z-dddddd-0011.sqlite").symlink_to(outside)
-    gone_earlier = backups / "dummy-20260801T000000Z-eeeeee-0011.sqlite"
+        (backups / "sandbox-20261231T000000Z-dddddd-0011.sqlite").symlink_to(outside)
+    gone_earlier = backups / "sandbox-20260801T000000Z-eeeeee-0011.sqlite"
     (backups / "BACKUPS.json").write_text(
         json.dumps(
             [
                 {
                     "path": str(p),
-                    "instance": "dummy",
+                    "instance": "sandbox",
                     "alembic_revision": "x",
                     "sha256": "0",
                     "size_bytes": 1,

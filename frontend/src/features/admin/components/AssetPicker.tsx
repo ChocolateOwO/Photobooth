@@ -19,6 +19,10 @@ interface AssetPickerProps {
   /** Reports upload start/end so the form can block saving meanwhile. */
   onUploadingChange?: (active: boolean) => void
   disabled?: boolean
+  /** Another picker of the same kind on the page (the bottom logo is a logo too). */
+  name?: string
+  label?: string
+  help?: string
 }
 
 export function AssetPicker({
@@ -27,6 +31,9 @@ export function AssetPicker({
   onChange,
   onUploadingChange,
   disabled = false,
+  name,
+  label,
+  help,
 }: AssetPickerProps) {
   const api = useAdminApi()
   const { data: asset } = useAsset(assetId)
@@ -36,10 +43,10 @@ export function AssetPicker({
   const [serverErrors, setServerErrors] = useState<string[] | null>(null)
 
   const isLogo = kind === 'logo'
-  const labelText = isLogo ? 'Logo image' : 'Background image'
+  const labelText = label ?? (isLogo ? 'Logo image' : 'Background image')
   const altText = isLogo ? 'Logo preview' : 'Background preview'
   const removeText = isLogo ? 'Remove logo' : 'Remove background'
-  const inputId = `asset-input-${kind}`
+  const inputId = `asset-input-${name ?? kind}`
 
   const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -60,7 +67,7 @@ export function AssetPicker({
     const limits = ASSET_LIMITS[kind]
     if (file.size > limits.maxBytes) {
       setClientError(
-        isLogo ? 'Logo must be 5 MB or smaller.' : 'Background must be 12 MB or smaller.',
+        isLogo ? 'Logo is too large to upload.' : 'Background must be 12 MB or smaller.',
       )
       e.target.value = ''
       return
@@ -100,7 +107,7 @@ export function AssetPicker({
         id={inputId}
         type="file"
         accept="image/png,image/jpeg"
-        aria-describedby={`help-asset-${kind}`}
+        aria-describedby={`help-asset-${name ?? kind}`}
         onChange={(e) => {
           void handleFileChange(e)
         }}
@@ -108,10 +115,10 @@ export function AssetPicker({
         className={styles.fileInput}
       />
 
-      <p id={`help-asset-${kind}`} className={styles.helperText}>
-        {isLogo
-          ? 'PNG or JPEG, up to 5 MB. A transparent PNG works best.'
-          : 'PNG or JPEG, up to 12 MB. A 16:9 image fills the screen best.'}
+      <p id={`help-asset-${name ?? kind}`} className={styles.helperText}>
+        {help ?? (isLogo
+          ? 'PNG or JPEG of any size. A transparent PNG works best.'
+          : 'PNG or JPEG, up to 12 MB. A 16:9 image fills the screen best.')}
       </p>
 
       {uploadMutation.isPending && <p className={styles.uploading}>Uploading…</p>}

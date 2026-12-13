@@ -1,0 +1,133 @@
+# CI in two speeds, like the light gate other MICE repos use.
+#
+# quick-qc (every pull request, a few minutes): lint, types, import rules, the fast backend
+#   unit tests, the OpenAPI contract and the whole frontend (types, eslint, vitest, build).
+# full (push to main, or "Run workflow" by hand): every backend test on Windows, as on the
+#   booth machines. The suite renders real photos and takes about half an hour.
+#
+# scripts/verify.ps1 on a booth machine is still the release gate: it adds the Playwright smoke
+# run and the make-patch dry run, which need a local booth instance.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quick-qc:
+    name: quick-qc
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/requirements-dev.lock
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install
+        run: |
+          cd backend
+          uv venv .venv --python 3.13
+          uv pip sync --python .venv/bin/python requirements-dev.lock
+          uv pip install --python .venv/bin/python --no-deps --no-build-isolation -e .
+          cd ../frontend
+          npm ci
+      # Every check runs even when an earlier one fails, so one run shows every problem.
+      - name: ruff
+        if: ${{ !cancelled() }}
+        working-directory: backend
+        run: |
+          .venv/bin/python -m ruff check src tests alembic ../scripts
+          .venv/bin/python -m ruff format --check src tests alembic ../scripts
+      - name: mypy (strict)
+        if: ${{ !cancelled() }}
+        working-directory: backend
+        run: .venv/bin/python -m mypy
+      - name: Import rules
+        if: ${{ !cancelled() }}
+        working-directory: backend
+        run: .venv/bin/lint-imports
+      - name: Backend unit tests
+        if: ${{ !cancelled() }}
+        working-directory: backend
+        run: .venv/bin/python -m pytest -q -p no:warnings tests/unit tests/test_architecture_imports.py
+      - name: OpenAPI contract and generated types are current
+        if: ${{ !cancelled() }}
+        run: |
+          backend/.venv/bin/python -m photobooth export-openapi --output "$RUNNER_TEMP/openapi.json"
+          diff -q <(tr -d '\r' < backend/openapi.json) <(tr -d '\r' < "$RUNNER_TEMP/openapi.json")
+          cd frontend
+          npx openapi-typescript ../backend/openapi.json -o "$RUNNER_TEMP/schema.d.ts"
+          diff -q <(tr -d '\r' < src/shared/api/schema.d.ts) <(tr -d '\r' < "$RUNNER_TEMP/schema.d.ts")
+      - name: Frontend typecheck
+        if: ${{ !cancelled() }}
+        working-directory: frontend
+        run: npm run typecheck
+      - name: Frontend eslint
+        if: ${{ !cancelled() }}
+        working-directory: frontend
+        run: npm run lint
+      - name: Frontend vitest
+        if: ${{ !cancelled() }}
+        working-directory: frontend
+        run: npm test
+      - name: Frontend build
+        if: ${{ !cancelled() }}
+        working-directory: frontend
+        env:
+          PHOTOBOOTH_INSTANCE: sandbox
+        run: npm run build
+
+  full:
+    name: full (every backend test, Windows)
+    if: ${{ github.event_name != 'pull_request' }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    # The scripts refuse to run outside a <project>\Sandbox\app checkout, and their tests run them,
+    # so the repository is checked out in that layout.
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: proj/Sandbox/app/backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: proj/Sandbox/app
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: proj/Sandbox/app/backend/requirements-dev.lock
+      - name: Install
+        run: |
+          uv venv .venv --python 3.13
+          uv pip sync --python .venv\Scripts\python.exe requirements-dev.lock
+          uv pip install --python .venv\Scripts\python.exe --no-deps --no-build-isolation -e .
+      # The runner's TEMP is a short 8.3 path (C:\Users\RUNNER~1\...); the app resolves paths to their
+      # long form, so tests that compare a temp path with what the app reports would differ.
+      # The runner's own temp folder has a plain long path.
+      - name: Use a long temp path
+        run: |
+          "TEMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+          "TMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+      - name: pytest (all)
+        run: .venv\Scripts\python.exe -m pytest -q -p no:warnings

@@ -41,7 +41,7 @@ FrameId = Annotated[
 ]
 TemplateKey = Annotated[str, Query(pattern=r"^[a-z0-9_]{1,64}$")]
 # Frame rule: at most 10 MB, plus room for multipart framing and the two text fields.
-MAX_UPLOAD_BODY = 10 * 1024 * 1024 + 64 * 1024
+MAX_UPLOAD_BODY = 25 * 1024 * 1024 + 64 * 1024  # frames of any size (templates.custom)
 UPLOAD_OPENAPI = multipart_openapi(
     {
         "template_key": {"type": "string", "examples": ["strip_2x6"]},

@@ -21,13 +21,18 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 MAX_BYTES = 5 * 1024 * 1024
-# Binary files only in fixtures, public web assets and the packaged built-in frame library.
+# Binary files only in fixtures, public web assets, the packaged built-in frames and stickers,
+# images the frontend bundles, the Help pages' screenshots and the artwork the Christmas
+# frames are made from.
 BINARY_ALLOWED_PREFIXES = (
     "backend/tests/fixtures/",
     "e2e/fixtures/",
     "frontend/public/",
     "backend/src/photobooth/frames_data/builtin/",
     "backend/src/photobooth/stickers_data/builtin/",
+    "frontend/src/assets/",
+    "help/img/",
+    "scripts/assets/christmas_sources/",
 )
 
 # ---- path rules -------------------------------------------------------------------------------
@@ -174,12 +179,7 @@ def value_violations(path: str, data: bytes) -> list[Violation]:
     if GOOGLE_ACCESS_TOKEN.search(text):
         found.append(Violation(posix, "access-token", "OAuth access token value"))
     for name, value in _secret_assignments(posix, text):
-        factory_default = (
-            posix == "backend/src/photobooth/modules/auth/domain.py"
-            and name == "FACTORY_DEFAULT_PASSWORD"
-            and value in ('"admin123"', "'admin123'")
-        )
-        if not factory_default and not _is_placeholder(value):
+        if not _is_placeholder(value):
             found.append(Violation(posix, "secret-assignment", f"{name} has a value"))
     secrets_ = [m.group("value") for m in JSON_CLIENT_SECRET.finditer(text)]
     ids = [m.group("value") for m in JSON_CLIENT_ID.finditer(text)]
@@ -193,13 +193,7 @@ def content_violations(path: str, data: bytes) -> list[Violation]:
     found: list[Violation] = []
     if len(data) > MAX_BYTES:
         found.append(Violation(posix, "size", f"{len(data)} bytes > {MAX_BYTES}"))
-    help_image = (
-        posix.startswith("help/img/")
-        and posix.endswith(".webp")
-        and data.startswith(b"RIFF")
-        and data[8:12] == b"WEBP"
-    )
-    if b"\0" in data[:8000] and not (posix.startswith(BINARY_ALLOWED_PREFIXES) or help_image):
+    if b"\0" in data[:8000] and not posix.startswith(BINARY_ALLOWED_PREFIXES):
         found.append(Violation(posix, "binary", "binary file outside allowed fixture/public dirs"))
     found.extend(value_violations(posix, data))
     return found

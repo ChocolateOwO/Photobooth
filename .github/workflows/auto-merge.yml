@@ -2,9 +2,12 @@
 #   - it has the label "auto-merge", is not a draft, targets main
 #   - its branch is in THIS repo (not a fork)
 #   - the label was last added by the repo owner, Mannaja78520, ChocolateOwO, Kittifirst, or claude[bot]
-#   - no check run on the latest commit is failing or still running
+#   - required check "quick-qc" passed on the latest commit
 name: Auto-merge
 on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
   schedule:
     - cron: '*/10 * * * *'
   workflow_dispatch:
@@ -14,7 +17,7 @@ permissions:
   checks: read
   issues: read
 concurrency:
-  group: auto-merge-sweep
+  group: auto-merge-${{ github.event.workflow_run.head_sha || 'sweep' }}
   cancel-in-progress: false
 jobs:
   merge:
@@ -24,12 +27,22 @@ jobs:
         with:
           script: |
             const LABEL = 'auto-merge';
+            const REQUIRED = ['quick-qc'];
             const {owner, repo} = context.repo;
             const ALLOWED = [owner, 'Mannaja78520', 'ChocolateOwO', 'Kittifirst', 'claude[bot]'];
 
-            const list = await github.paginate(github.rest.pulls.list, {owner, repo, state: 'open', per_page: 100});
-            const prs = list.filter(p => p.labels.some(l => l.name === LABEL));
-            if (!prs.length) return core.info('sweep: no PR has the auto-merge label');
+            const SWEEP = context.eventName === 'schedule' || context.eventName === 'workflow_dispatch';
+            let prs = [];
+            if (SWEEP) {
+              const list = await github.paginate(github.rest.pulls.list, {owner, repo, state: 'open', per_page: 100});
+              prs = list.filter(p => p.labels.some(l => l.name === LABEL));
+              if (!prs.length) return core.info('sweep: no PR has the auto-merge label');
+            } else {
+              const run = context.payload.workflow_run;
+              if (run.conclusion !== 'success') return core.info('CI did not succeed: nothing to merge');
+              const list = await github.paginate(github.rest.pulls.list, {owner, repo, state: 'open', per_page: 100});
+              prs = list.filter(p => p.head.sha === run.head_sha);
+            }
 
             for (const p of prs) {
               const n = p.number;
@@ -48,10 +61,8 @@ jobs:
               }
 
               const runs = await github.paginate(github.rest.checks.listForRef, {owner, repo, ref: pr.head.sha, per_page: 100});
-              const pendingOrBad = runs.filter(r => r.status !== 'completed' || !['success', 'neutral', 'skipped'].includes(r.conclusion));
-              if (pendingOrBad.length) {
-                skip(`waiting/failing checks: ${pendingOrBad.map(r => r.name).join(', ')}`); continue;
-              }
+              const bad = REQUIRED.filter(name => !runs.some(r => r.name === name && r.conclusion === 'success'));
+              if (bad.length) { skip(`waiting for checks: ${bad.join(', ')}`); continue; }
 
               try {
                 await github.rest.pulls.merge({

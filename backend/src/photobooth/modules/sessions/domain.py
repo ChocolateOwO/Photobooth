@@ -15,8 +15,10 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Protocol
 
-# A session may not be fed more than this per shot, however often a photo is retaken.
-MAX_ATTEMPTS_PER_SHOT = 5
+# A session may not be fed more than this per shot, however often a photo is retaken (the event's
+# own retake count, ProfileSnapshot.retakes_per_photo, is checked first and is never higher).
+MAX_ATTEMPTS_PER_SHOT = 11
+RETAKES_PER_PHOTO = 4  # visits started before the event could set it
 # Captures are JPEG frames from the booth camera; the body cap leaves room for multipart framing.
 MAX_CAPTURE_BYTES = 12 * 1024 * 1024
 MIN_CAPTURE_SIDE = 240
@@ -55,6 +57,11 @@ class StaleSessionError(SessionError):
 class TransitionRefusedError(SessionError):
     def __init__(self, message: str) -> None:
         super().__init__(message)
+
+
+class DeliveryTemporarilyUnavailableError(SessionError):
+    def __init__(self) -> None:
+        super().__init__("Google Drive export could not finish. The photos are still on the booth.")
 
 
 class FrameNotOfferedError(SessionError):
@@ -251,6 +258,16 @@ class ProfileSnapshot:
     inactivity_timeout_s: int
     layouts: tuple[LayoutOffer, ...]
     retention: VisitRetention = field(default_factory=VisitRetention)
+    retakes_per_photo: int = RETAKES_PER_PHOTO
+    # "per_photo": each photo may be taken again retakes_per_photo times; "total": that many
+    # retakes for the whole visit, shared by its photos.
+    retake_limit: str = "per_photo"
+    shot_advance: str = "auto"  # "auto", "tap" (Start before each photo) or "first" (Start once)
+    decorate_seconds: int = 300
+
+    @property
+    def max_attempts(self) -> int:
+        return min(MAX_ATTEMPTS_PER_SHOT, self.retakes_per_photo + 1)
 
     def offer(self, frame_id: str) -> LayoutOffer:
         for layout in self.layouts:
@@ -491,7 +508,7 @@ class DeliveryLink:
     """What the booth shows so the guest can take the photos home. `url` holds the secret."""
 
     url: str
-    expires_at: datetime
+    expires_at: datetime | None
     qr_svg: str
     # Made just now (not shown before), and whether it replaced an earlier link.
     new: bool = False
@@ -612,7 +629,9 @@ class DeliveryLinks(Protocol):
     Called while the session is locked, so two simultaneous requests get the same link.
     """
 
-    def ensure(self, session_id: str) -> DeliveryLink: ...
+    def ensure(self, session_id: str, *, is_test: bool = False) -> DeliveryLink: ...
+
+    def animation(self, session_id: str) -> bytes: ...
 
     def revoke(self, session_id: str) -> int:
         """End every link of a visit (its finished photos are gone)."""

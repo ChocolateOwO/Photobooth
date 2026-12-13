@@ -22,6 +22,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from photobooth.container import Container
+from photobooth.modules.decorations.builtin import BUILTIN_STICKERS
 from photobooth.modules.decorations.domain import FILTERS
 from photobooth.modules.sessions.service import render_fingerprint
 from photobooth.modules.storage.domain import StorageKey
@@ -71,10 +72,13 @@ def test_the_booth_is_offered_the_filters_and_stickers_the_server_applies(
     body = answer.json()
     assert [f["key"] for f in body["filters"]] == [preset.key for preset in FILTERS]
     assert body["filters"][2]["matrix"] == list(FILTERS[2].matrix)
-    assert len(body["stickers"]) == 12
+    assert [sticker["key"] for sticker in body["stickers"]] == [
+        sticker.key for sticker in BUILTIN_STICKERS
+    ]
+    assert len(body["stickers"]) == 40
     assert body["max_stickers_per_photo"] == 12
 
-    sticker = body["stickers"][0]
+    sticker = next(item for item in body["stickers"] if item["key"] == "instant_camera")
     image = kiosk_client.get(sticker["url"], headers=device)
     assert image.status_code == 200
     assert image.headers["content-type"] == "image/png"

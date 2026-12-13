@@ -1,4 +1,4 @@
-"""stop-dummy.ps1 kills only processes whose recorded identity matches exactly."""
+"""stop-local.ps1 kills only processes whose recorded identity matches exactly."""
 
 from __future__ import annotations
 
@@ -62,7 +62,7 @@ def _identity(proc: subprocess.Popen[bytes]) -> dict[str, object]:
 def pid_file() -> Iterator[Path]:
     folder = Path(tempfile.mkdtemp(prefix="pb-stop-test-"))
     try:
-        yield folder / "dummy-processes.json"
+        yield folder / "sandbox-processes.json"
     finally:
         for item in folder.glob("*"):
             item.unlink()
@@ -71,7 +71,7 @@ def pid_file() -> Iterator[Path]:
 
 def _write(pid_file: Path, entries: list[dict[str, object]]) -> None:
     record = {
-        "instance": "dummy",
+        "instance": "sandbox",
         "started_at": datetime.now(UTC).isoformat(),
         "processes": entries,
     }
@@ -82,7 +82,7 @@ def _stop(pid_file: Path) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [
             "powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
-            "-File", str(SCRIPTS / "stop-dummy.ps1"), "-PidFile", str(pid_file),
+            "-File", str(SCRIPTS / "stop-local.ps1"), "-PidFile", str(pid_file),
         ],
         capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
     )  # fmt: skip

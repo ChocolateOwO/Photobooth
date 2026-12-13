@@ -40,7 +40,7 @@ from tests.integration.admin_support import (
     pair,
 )
 
-COOKIE = "pb_admin_dummy"
+COOKIE = "pb_admin_sandbox"
 
 
 class FakeClock:
@@ -73,13 +73,13 @@ def test_password_policy(container: Container, username: str, password: str) -> 
 @pytest.mark.parametrize(
     ("instance", "profile", "short_allowed"),
     [
-        ("dummy", "dev", True),
-        ("dummy", "test", False),
-        ("dummy", "e2e", False),
+        ("sandbox", "dev", True),
+        ("sandbox", "test", False),
+        ("sandbox", "e2e", False),
         ("main", "prod", False),
     ],
 )
-def test_short_passwords_only_on_the_dummy_dev_instance(
+def test_short_passwords_only_on_the_sandbox_dev_instance(
     thai_root: Path, instance: str, profile: str, short_allowed: bool
 ) -> None:
     settings = make_settings(thai_root, instance=instance, profile=profile)

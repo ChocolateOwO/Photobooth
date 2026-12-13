@@ -14,13 +14,14 @@
 from __future__ import annotations
 
 from html import escape
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 from photobooth.core.admin_gate import require_admin
+from photobooth.core.kiosk_pairing import DEVICE_COOKIE_MAX_AGE_SECONDS
 from photobooth.core.web import (
     DeviceCookieSettings,
     device_cookie_name,
@@ -75,7 +76,7 @@ button{{font-size:32px;padding:16px 48px;border:0;border-radius:12px;background:
 </style></head><body>
 <form method="get" action="/tv/pair">
 <h1>Connect this device to the photobooth</h1>
-<p>In Admin on the booth PC, open Test booth → Guest devices and press "Show pairing code".</p>
+<p>In Admin on the booth PC, open Camera and guest devices and press "Show pairing code".</p>
 {note}
 <input name="code" inputmode="numeric" pattern="[0-9]{{6}}" maxlength="6" autocomplete="off"
  autofocus required aria-label="Six-digit code">
@@ -114,14 +115,22 @@ def tv_pair(
 
 
 def _screen_redirect(
-    request: Request, cookie: DeviceCookieSettings, credential: str, key: str,
+    request: Request,
+    cookie: DeviceCookieSettings,
+    credential: str,
+    key: str,
 ) -> RedirectResponse:
     # As /kiosk/pair: the key travels only in the fragment, which browsers never send to servers.
     response = RedirectResponse(url=f"/booth#pair-key={key}", status_code=status.HTTP_303_SEE_OTHER)
     response.headers["Cache-Control"] = "no-store"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.set_cookie(
-        device_cookie_name(request, cookie), credential, httponly=True, samesite="strict", path="/"
+        device_cookie_name(request, cookie),
+        credential,
+        httponly=True,
+        samesite="strict",
+        path="/",
+        max_age=DEVICE_COOKIE_MAX_AGE_SECONDS,
     )
     return response
 
@@ -136,6 +145,7 @@ def booth_frame(cameras: Cameras, preview: Annotated[bool, Query()] = False) -> 
 
 class CameraSourceResponse(BaseModel):
     hub: bool
+    capture_width: int
 
 
 class PcCameraResponse(BaseModel):
@@ -146,16 +156,18 @@ class PcCameraResponse(BaseModel):
 class ScreenResponse(BaseModel):
     tv_url: str | None
     camera_index: int | None
+    capture_width: int
 
 
 class CameraChoice(BaseModel):
     index: int | None = Field(default=None, ge=0, le=899)
+    capture_width: Literal[1920, 2048, 2560, 3840] | None = None
 
 
 @booth_camera_router.get("/source", response_model=CameraSourceResponse)
 def booth_source(cameras: Cameras, response: Response) -> CameraSourceResponse:
     response.headers["Cache-Control"] = "no-store"
-    return CameraSourceResponse(hub=cameras.chosen_is_hub())
+    return CameraSourceResponse(hub=cameras.chosen_is_hub(), capture_width=cameras.capture_width())
 
 
 class TvCodeResponse(BaseModel):
@@ -167,7 +179,7 @@ class TvCodeResponse(BaseModel):
 @admin_router.get("", response_model=ScreenResponse)
 def screen(cameras: Cameras, address: Address, response: Response) -> ScreenResponse:
     response.headers["Cache-Control"] = "no-store"
-    return ScreenResponse(tv_url=address.url, camera_index=cameras.chosen())
+    return _screen_details(cameras, address)
 
 
 @admin_router.get("/cameras", response_model=list[PcCameraResponse])
@@ -178,8 +190,17 @@ def list_cameras(cameras: Cameras, response: Response) -> list[PcCameraResponse]
 
 @admin_router.put("/camera", response_model=ScreenResponse)
 def choose_camera(body: CameraChoice, cameras: Cameras, address: Address) -> ScreenResponse:
-    cameras.choose(body.index)
-    return ScreenResponse(tv_url=address.url, camera_index=cameras.chosen())
+    if "index" in body.model_fields_set:
+        cameras.choose(body.index)
+    if body.capture_width is not None:
+        cameras.set_capture_width(body.capture_width)
+    return _screen_details(cameras, address)
+
+
+def _screen_details(cameras: PcCameraService, address: TvAddress) -> ScreenResponse:
+    return ScreenResponse(
+        tv_url=address.url, camera_index=cameras.chosen(), capture_width=cameras.capture_width()
+    )
 
 
 @admin_router.get("/cameras/{index}.jpg", response_class=Response)

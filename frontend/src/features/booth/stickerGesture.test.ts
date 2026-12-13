@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { PlacedSticker } from './decorationEditor'
-import { follow, handleSpots, resizeFrom } from './stickerGesture'
+import { follow, handleSpots, resizeFrom, rotateFrom } from './stickerGesture'
 
 const CANVAS = { width: 600, height: 1800 }
 const START: PlacedSticker = {
@@ -82,6 +82,18 @@ describe('sticker handles', () => {
     expect(resizeFrom(START, centre, centre, { x: 500, y: 500 })).toBe(START)
   })
 
+  it('Rotate turns about the centre by the swept angle, changing nothing else', () => {
+    // From straight right of the centre to straight below it: a quarter turn clockwise.
+    const turned = rotateFrom(START, centre, { x: 400, y: 900 }, { x: 300, y: 1000 })
+    expect(turned.rotation).toBeCloseTo(100)
+    expect(turned).toMatchObject({ x: 0.5, y: 0.5, size: 0.3 })
+    // How far from the centre does not matter, only the angle.
+    const back = rotateFrom(START, centre, { x: 300, y: 1000 }, { x: 600, y: 900 })
+    expect(back.rotation).toBeCloseTo(-80)
+    // A pointer on the very centre has no angle: nothing turns.
+    expect(rotateFrom(START, centre, centre, { x: 500, y: 500 })).toBe(START)
+  })
+
   it('handles sit on the corners and turn with the sticker', () => {
     const flat = { ...START, rotation: 0 }
     // 0.3 of 600 = 180 wide; aspect 0.5: 90 tall.
@@ -89,6 +101,7 @@ describe('sticker handles', () => {
       move: { x: 210, y: 855 },
       remove: { x: 390, y: 855 },
       resize: { x: 390, y: 945 },
+      rotate: { x: 210, y: 945 },
     })
     const quarter = handleSpots({ ...START, rotation: 90 }, 0.5, CANVAS, 10)
     // Turned a quarter clockwise, the top left corner is now at the top right.
@@ -118,7 +131,7 @@ describe('handles never cover each other (review R1)', () => {
     ),
   )
 
-  it.each([0.05, 0.12, 0.32])('a sticker of size %s gets three separate handles, on the photo', (size) => {
+  it.each([0.05, 0.12, 0.32])('a sticker of size %s gets four separate handles, on the photo', (size) => {
     for (const where of spots) {
       const handles = handleSpots({ ...START, size, ...where }, 0.9, CANVAS, radius)
       const all = Object.values(handles)
@@ -146,6 +159,7 @@ describe('handles never cover each other (review R1)', () => {
       move: { x: 120, y: 810 },
       remove: { x: 480, y: 810 },
       resize: { x: 480, y: 990 },
+      rotate: { x: 120, y: 990 },
     })
   })
 })

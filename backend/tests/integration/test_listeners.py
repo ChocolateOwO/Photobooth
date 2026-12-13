@@ -43,6 +43,16 @@ def test_kiosk_rejects_oversized_body(container: Container) -> None:
     assert response.status_code == 413
 
 
+def test_admin_uploads_may_be_larger_than_other_requests(container: Container) -> None:
+    """Pictures and frames are capped by their own routes, not by the general body cap."""
+    app = create_kiosk_app(container.registry, KioskAppOptions(max_request_bytes=1024))
+    with TestClient(app, base_url="http://127.0.0.1") as client:
+        for path in ("/api/admin/assets", "/api/admin/frames"):
+            response = client.post(path, content=b"x" * 4096)
+            assert response.status_code != 413, path  # refused later: not signed in
+        assert client.post("/api/admin/assetsX", content=b"x" * 4096).status_code == 413
+
+
 @pytest.mark.parametrize(
     ("method", "path"),
     [

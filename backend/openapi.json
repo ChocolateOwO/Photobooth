@@ -207,6 +207,11 @@
             "title": "Countdown Seconds",
             "type": "integer"
           },
+          "decorate_seconds": {
+            "description": "Seconds the guest has to decorate",
+            "title": "Decorate Seconds",
+            "type": "integer"
+          },
           "expected_captures": {
             "title": "Expected Captures",
             "type": "integer"
@@ -258,8 +263,23 @@
             "title": "Outputs",
             "type": "array"
           },
+          "retake_limit": {
+            "description": "per_photo: retakes_per_photo for each photo; total: retakes_per_photo for the whole visit, shared by its photos",
+            "title": "Retake Limit",
+            "type": "string"
+          },
           "retake_mode": {
             "title": "Retake Mode",
+            "type": "string"
+          },
+          "retakes_per_photo": {
+            "description": "How many retakes the guest has: per photo, or for the whole visit",
+            "title": "Retakes Per Photo",
+            "type": "integer"
+          },
+          "shot_advance": {
+            "description": "auto: photos start by themselves; tap: guest presses Start before each; first: guest presses Start once, then the others start by themselves",
+            "title": "Shot Advance",
             "type": "string"
           },
           "shots": {
@@ -301,6 +321,10 @@
           "countdown_seconds",
           "mirror",
           "retake_mode",
+          "retakes_per_photo",
+          "retake_limit",
+          "shot_advance",
+          "decorate_seconds",
           "inactivity_timeout_s",
           "expected_captures",
           "taken",
@@ -312,8 +336,64 @@
         "title": "BoothSessionResponse",
         "type": "object"
       },
+      "BrandBody": {
+        "properties": {
+          "name": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "tagline": {
+            "default": "",
+            "maxLength": 40,
+            "title": "Tagline",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "BrandBody",
+        "type": "object"
+      },
+      "BrandResponse": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "tagline": {
+            "title": "Tagline",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "tagline"
+        ],
+        "title": "BrandResponse",
+        "type": "object"
+      },
       "CameraChoice": {
         "properties": {
+          "capture_width": {
+            "anyOf": [
+              {
+                "enum": [
+                  1920,
+                  2048,
+                  2560,
+                  3840
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capture Width"
+          },
           "index": {
             "anyOf": [
               {
@@ -333,13 +413,18 @@
       },
       "CameraSourceResponse": {
         "properties": {
+          "capture_width": {
+            "title": "Capture Width",
+            "type": "integer"
+          },
           "hub": {
             "title": "Hub",
             "type": "boolean"
           }
         },
         "required": [
-          "hub"
+          "hub",
+          "capture_width"
         ],
         "title": "CameraSourceResponse",
         "type": "object"
@@ -537,9 +622,16 @@
         "description": "The take-home link. Shown on the booth screen only; it is the guest's key to the photos.",
         "properties": {
           "expires_at": {
-            "format": "date-time",
-            "title": "Expires At",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
           },
           "qr_svg": {
             "description": "The link as a QR code (SVG, dark on light).",
@@ -955,6 +1047,58 @@
         "title": "FilterResponse",
         "type": "object"
       },
+      "FooterMode": {
+        "enum": [
+          "text",
+          "image",
+          "none"
+        ],
+        "title": "FooterMode",
+        "type": "string"
+      },
+      "FooterResponse": {
+        "description": "The client's mark in the band at the bottom of the booth screens.",
+        "properties": {
+          "height_pct": {
+            "description": "Height of the mark as a share of the screen height",
+            "title": "Height Pct",
+            "type": "integer"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The uploaded mark when mode is image",
+            "title": "Image Url"
+          },
+          "mode": {
+            "enum": [
+              "text",
+              "image",
+              "none"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "text",
+          "image_url",
+          "height_pct"
+        ],
+        "title": "FooterResponse",
+        "type": "object"
+      },
       "FrameMenuResponse": {
         "properties": {
           "allow_surprise_me": {
@@ -965,6 +1109,9 @@
             "description": "Seconds counted down before each photo",
             "title": "Countdown Seconds",
             "type": "integer"
+          },
+          "footer": {
+            "$ref": "#/components/schemas/FooterResponse"
           },
           "frames": {
             "description": "Offered frames in a stable order",
@@ -1000,7 +1147,8 @@
           "allow_surprise_me",
           "theme",
           "start_screen",
-          "countdown_seconds"
+          "countdown_seconds",
+          "footer"
         ],
         "title": "FrameMenuResponse",
         "type": "object"
@@ -1785,6 +1933,14 @@
             "title": "Countdown Seconds",
             "type": "integer"
           },
+          "decorate_seconds": {
+            "default": 300,
+            "description": "Seconds a guest has to decorate before the booth moves on",
+            "maximum": 900.0,
+            "minimum": 30.0,
+            "title": "Decorate Seconds",
+            "type": "integer"
+          },
           "delivery_mode": {
             "$ref": "#/components/schemas/DeliveryMode",
             "default": "local_link"
@@ -1796,7 +1952,7 @@
                   "pattern": "^[a-z0-9_]{1,64}$",
                   "type": "string"
                 },
-                "maxItems": 16,
+                "maxItems": 24,
                 "type": "array"
               },
               {
@@ -1805,6 +1961,48 @@
             ],
             "description": "Photo sizes (layout keys) participants may use; every valid frame of these sizes is offered. Omit when creating a profile to offer every size.",
             "title": "Enabled Layouts"
+          },
+          "footer_height_pct": {
+            "default": 10,
+            "description": "Height of the bottom mark as a share of the screen height (%)",
+            "maximum": 16.0,
+            "minimum": 4.0,
+            "title": "Footer Height Pct",
+            "type": "integer"
+          },
+          "footer_logo_asset_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An uploaded logo shown in the bottom band (footer_mode image)",
+            "title": "Footer Logo Asset Id"
+          },
+          "footer_mode": {
+            "$ref": "#/components/schemas/FooterMode",
+            "default": "text",
+            "description": "The bottom band of the booth: the client's words, its picture, or nothing"
+          },
+          "footer_text": {
+            "default": "a Place on earth .",
+            "maxLength": 60,
+            "title": "Footer Text",
+            "type": "string"
+          },
+          "hidden_frames": {
+            "description": "Frames of the chosen photo sizes this event does not show",
+            "items": {
+              "pattern": "^[0-9a-f-]{36}$",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Hidden Frames",
+            "type": "array"
           },
           "inactivity_timeout_s": {
             "default": 120,
@@ -1836,9 +2034,22 @@
             "title": "Name",
             "type": "string"
           },
+          "retake_limit": {
+            "$ref": "#/components/schemas/RetakeLimit",
+            "default": "per_photo",
+            "description": "per_photo: each photo may be taken again retakes_per_photo times; total: retakes_per_photo retakes for the whole visit, shared by its photos"
+          },
           "retake_mode": {
             "$ref": "#/components/schemas/RetakeMode",
             "default": "per_photo"
+          },
+          "retakes_per_photo": {
+            "default": 2,
+            "description": "How many retakes a guest has: per photo, or for the whole visit (see retake_limit)",
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Retakes Per Photo",
+            "type": "integer"
           },
           "retention_policy_id": {
             "anyOf": [
@@ -1852,6 +2063,11 @@
             ],
             "description": "The retention policy its visits keep (frozen in each visit when it starts). Omit: a new profile takes the default policy, an edit keeps its own.",
             "title": "Retention Policy Id"
+          },
+          "shot_advance": {
+            "$ref": "#/components/schemas/ShotAdvance",
+            "default": "first",
+            "description": "auto: each photo's countdown starts by itself; tap: the guest presses Start before each photo; first: the guest presses Start once, then the others start by themselves"
           },
           "start_button_text": {
             "default": "Start",
@@ -1923,6 +2139,14 @@
             "title": "Countdown Seconds",
             "type": "integer"
           },
+          "decorate_seconds": {
+            "default": 300,
+            "description": "Seconds a guest has to decorate before the booth moves on",
+            "maximum": 900.0,
+            "minimum": 30.0,
+            "title": "Decorate Seconds",
+            "type": "integer"
+          },
           "delivery_mode": {
             "$ref": "#/components/schemas/DeliveryMode",
             "default": "local_link"
@@ -1933,6 +2157,48 @@
               "type": "string"
             },
             "title": "Enabled Layouts",
+            "type": "array"
+          },
+          "footer_height_pct": {
+            "default": 10,
+            "description": "Height of the bottom mark as a share of the screen height (%)",
+            "maximum": 16.0,
+            "minimum": 4.0,
+            "title": "Footer Height Pct",
+            "type": "integer"
+          },
+          "footer_logo_asset_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An uploaded logo shown in the bottom band (footer_mode image)",
+            "title": "Footer Logo Asset Id"
+          },
+          "footer_mode": {
+            "$ref": "#/components/schemas/FooterMode",
+            "default": "text",
+            "description": "The bottom band of the booth: the client's words, its picture, or nothing"
+          },
+          "footer_text": {
+            "default": "a Place on earth .",
+            "maxLength": 60,
+            "title": "Footer Text",
+            "type": "string"
+          },
+          "hidden_frames": {
+            "description": "Frames of the chosen photo sizes this event does not show",
+            "items": {
+              "pattern": "^[0-9a-f-]{36}$",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Hidden Frames",
             "type": "array"
           },
           "inactivity_timeout_s": {
@@ -1965,9 +2231,22 @@
             "title": "Name",
             "type": "string"
           },
+          "retake_limit": {
+            "$ref": "#/components/schemas/RetakeLimit",
+            "default": "per_photo",
+            "description": "per_photo: each photo may be taken again retakes_per_photo times; total: retakes_per_photo retakes for the whole visit, shared by its photos"
+          },
           "retake_mode": {
             "$ref": "#/components/schemas/RetakeMode",
             "default": "per_photo"
+          },
+          "retakes_per_photo": {
+            "default": 2,
+            "description": "How many retakes a guest has: per photo, or for the whole visit (see retake_limit)",
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Retakes Per Photo",
+            "type": "integer"
           },
           "retention_policy_id": {
             "anyOf": [
@@ -1979,6 +2258,11 @@
               }
             ],
             "title": "Retention Policy Id"
+          },
+          "shot_advance": {
+            "$ref": "#/components/schemas/ShotAdvance",
+            "default": "first",
+            "description": "auto: each photo's countdown starts by itself; tap: the guest presses Start before each photo; first: the guest presses Start once, then the others start by themselves"
           },
           "start_button_text": {
             "default": "Start",
@@ -2043,6 +2327,14 @@
             "title": "Countdown Seconds",
             "type": "integer"
           },
+          "decorate_seconds": {
+            "default": 300,
+            "description": "Seconds a guest has to decorate before the booth moves on",
+            "maximum": 900.0,
+            "minimum": 30.0,
+            "title": "Decorate Seconds",
+            "type": "integer"
+          },
           "delivery_mode": {
             "$ref": "#/components/schemas/DeliveryMode",
             "default": "local_link"
@@ -2053,8 +2345,50 @@
               "pattern": "^[a-z0-9_]{1,64}$",
               "type": "string"
             },
-            "maxItems": 16,
+            "maxItems": 24,
             "title": "Enabled Layouts",
+            "type": "array"
+          },
+          "footer_height_pct": {
+            "default": 10,
+            "description": "Height of the bottom mark as a share of the screen height (%)",
+            "maximum": 16.0,
+            "minimum": 4.0,
+            "title": "Footer Height Pct",
+            "type": "integer"
+          },
+          "footer_logo_asset_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An uploaded logo shown in the bottom band (footer_mode image)",
+            "title": "Footer Logo Asset Id"
+          },
+          "footer_mode": {
+            "$ref": "#/components/schemas/FooterMode",
+            "default": "text",
+            "description": "The bottom band of the booth: the client's words, its picture, or nothing"
+          },
+          "footer_text": {
+            "default": "a Place on earth .",
+            "maxLength": 60,
+            "title": "Footer Text",
+            "type": "string"
+          },
+          "hidden_frames": {
+            "description": "Frames of the chosen photo sizes this event does not show",
+            "items": {
+              "pattern": "^[0-9a-f-]{36}$",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Hidden Frames",
             "type": "array"
           },
           "inactivity_timeout_s": {
@@ -2087,9 +2421,22 @@
             "title": "Name",
             "type": "string"
           },
+          "retake_limit": {
+            "$ref": "#/components/schemas/RetakeLimit",
+            "default": "per_photo",
+            "description": "per_photo: each photo may be taken again retakes_per_photo times; total: retakes_per_photo retakes for the whole visit, shared by its photos"
+          },
           "retake_mode": {
             "$ref": "#/components/schemas/RetakeMode",
             "default": "per_photo"
+          },
+          "retakes_per_photo": {
+            "default": 2,
+            "description": "How many retakes a guest has: per photo, or for the whole visit (see retake_limit)",
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Retakes Per Photo",
+            "type": "integer"
           },
           "retention_policy_id": {
             "anyOf": [
@@ -2109,6 +2456,11 @@
             "minimum": 1.0,
             "title": "Revision",
             "type": "integer"
+          },
+          "shot_advance": {
+            "$ref": "#/components/schemas/ShotAdvance",
+            "default": "first",
+            "description": "auto: each photo's countdown starts by itself; tap: the guest presses Start before each photo; first: the guest presses Start once, then the others start by themselves"
           },
           "start_button_text": {
             "default": "Start",
@@ -2278,6 +2630,15 @@
         },
         "title": "RetakeBody",
         "type": "object"
+      },
+      "RetakeLimit": {
+        "description": "What the retake number counts.",
+        "enum": [
+          "per_photo",
+          "total"
+        ],
+        "title": "RetakeLimit",
+        "type": "string"
       },
       "RetakeMode": {
         "enum": [
@@ -2585,6 +2946,10 @@
             ],
             "title": "Camera Index"
           },
+          "capture_width": {
+            "title": "Capture Width",
+            "type": "integer"
+          },
           "tv_url": {
             "anyOf": [
               {
@@ -2599,7 +2964,8 @@
         },
         "required": [
           "tv_url",
-          "camera_index"
+          "camera_index",
+          "capture_width"
         ],
         "title": "ScreenResponse",
         "type": "object"
@@ -2626,6 +2992,16 @@
         ],
         "title": "SessionResponse",
         "type": "object"
+      },
+      "ShotAdvance": {
+        "description": "How the next photo of a session starts.",
+        "enum": [
+          "auto",
+          "tap",
+          "first"
+        ],
+        "title": "ShotAdvance",
+        "type": "string"
       },
       "ShotResponse": {
         "properties": {
@@ -4242,6 +4618,48 @@
         "summary": "Start Test",
         "tags": [
           "admin-booth-test"
+        ]
+      }
+    },
+    "/api/admin/brand": {
+      "put": {
+        "description": "Rename the studio on the start page and in Admin.",
+        "operationId": "change_brand_api_admin_brand_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrandBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Brand",
+        "tags": [
+          "admin-system"
         ]
       }
     },
@@ -6554,6 +6972,45 @@
         ]
       }
     },
+    "/api/booth/sessions/{session_id}/animation.gif": {
+      "get": {
+        "operationId": "animation_api_booth_sessions__session_id__animation_gif_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/gif": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Animation",
+        "tags": [
+          "booth"
+        ]
+      }
+    },
     "/api/booth/sessions/{session_id}/captures": {
       "post": {
         "description": "One photo of this session. The same key twice returns the first answer, stores nothing.",
@@ -7131,7 +7588,8 @@
             "schema": {
               "enum": [
                 "logo",
-                "background"
+                "background",
+                "footer"
               ],
               "title": "Kind",
               "type": "string"
@@ -7160,6 +7618,28 @@
         "summary": "Start Image",
         "tags": [
           "booth"
+        ]
+      }
+    },
+    "/api/brand": {
+      "get": {
+        "description": "The studio's name for the start page and Admin (public, like the page itself).",
+        "operationId": "brand_api_brand_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Brand",
+        "tags": [
+          "system"
         ]
       }
     },

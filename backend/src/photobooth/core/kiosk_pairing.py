@@ -7,8 +7,10 @@ code that only the booth user can read from `<instance>\\config\\runtime\\pairin
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import hmac
+import json
 import os
 import secrets
 import threading
@@ -21,7 +23,12 @@ from typing import Protocol
 PAIRING_CODE_FILENAME = "pairing.code"
 LAUNCHER_TOKEN_FILENAME = "launcher.token"  # noqa: S105 - a file name, not a secret
 LAUNCHER_HEADER = "X-Photobooth-Launcher"
+PAIRED_DEVICES_FILENAME = "paired-devices.json"
 PAIRING_CODE_TTL_SECONDS = 60.0
+# A paired browser stays paired across restarts; the cookie lives as long as browsers allow.
+DEVICE_COOKIE_MAX_AGE_SECONDS = 400 * 24 * 60 * 60
+MAX_KIOSK_DEVICES = 64
+MAX_SCREEN_DEVICES = 512
 ROTATE_MIN_INTERVAL_SECONDS = 1.0
 
 Clock = Callable[[], float]
@@ -94,7 +101,7 @@ class LauncherCredential:
 
 
 class DeviceCredentialRegistry:
-    """In-memory, hashed device credentials. A new registry per process = rotation on restart.
+    """Hashed device credentials, kept across restarts when a file is given.
 
     Pairing issues TWO independent secrets:
     - the device cookie (HttpOnly). Cookies are shared by every port of 127.0.0.1, so any local
@@ -102,12 +109,41 @@ class DeviceCredentialRegistry:
     - the device key, delivered once in the pairing redirect URL fragment (never sent to any
       server) and kept in the UI origin storage. It is not derivable from the cookie and no
       endpoint returns it, so a captured cookie can not be replayed as a mutation.
+
+    Only SHA-256 digests are stored (in `runtime_dir/paired-devices.json`), never the secrets, so
+    the file can not be used to pose as a paired browser. Deleting it unpairs every browser.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, path: Path | None = None) -> None:
+        self._path = path
         self._keys_by_token: dict[bytes, bytes] = {}
         self._screen_keys: dict[bytes, bytes] = {}
         self._lock = threading.Lock()
+        self._load()
+
+    def _load(self) -> None:
+        if self._path is None:
+            return
+        try:
+            raw = json.loads(self._path.read_text(encoding="utf-8"))
+            kiosk = {bytes.fromhex(t): bytes.fromhex(k) for t, k in raw.get("kiosk", {}).items()}
+            screen = {bytes.fromhex(t): bytes.fromhex(k) for t, k in raw.get("screen", {}).items()}
+        except (OSError, ValueError, TypeError, AttributeError):
+            return  # missing or unreadable: start with no paired browsers
+        self._keys_by_token, self._screen_keys = kiosk, screen
+
+    def _save(self) -> None:
+        if self._path is None:
+            return
+        body = json.dumps(
+            {
+                "kiosk": {t.hex(): k.hex() for t, k in self._keys_by_token.items()},
+                "screen": {t.hex(): k.hex() for t, k in self._screen_keys.items()},
+            }
+        )
+        # If it can not be written, pairing still works until the next restart.
+        with contextlib.suppress(OSError):
+            RuntimeSecretFile(self._path.parent, self._path.name).publish(body)
 
     def issue(self, *, screen: bool = False) -> tuple[str, str]:
         """Return (cookie_token, device_key) for a newly paired device."""
@@ -116,8 +152,10 @@ class DeviceCredentialRegistry:
         with self._lock:
             keys = self._screen_keys if screen else self._keys_by_token
             keys[_digest(token)] = _digest(key)
-            if screen and len(keys) > 512:
+            limit = MAX_SCREEN_DEVICES if screen else MAX_KIOSK_DEVICES
+            while len(keys) > limit:
                 keys.pop(next(iter(keys)))
+            self._save()
         return token, key
 
     def _key_digest(self, token: str | None, screen: bool) -> bytes | None:
