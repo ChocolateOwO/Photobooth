@@ -1,5 +1,6 @@
 # Changelog
 
+- Bring back two Photobooth features that Photobooth-APOE lacks: the opt-in sideways camera turn (`?cameraTurn=90|180|270`) and the unit tests for the Hub cameras.
 - Improve the Photobooth title contrast and keep the start screen within the viewport on portrait and landscape displays.
 
 ## 2026-12-06 · Claude

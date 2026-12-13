@@ -321,6 +321,7 @@ Find a file here first, then open only that file or section: `rg` the name, read
 - `test_render_planning.py` - Output planning: captures map onto outputs exactly once (no reuse between 2x6 strips).
 - `test_request_budget.py` - The per-client request budget of the delivery listener stays bounded (Codex P8-008).  [Clock]
 - `test_retention_policy.py` - The retention rules: a named policy per event, and the booth's own housekeeping.
+- `test_screen_hub.py` - Hub cameras for the booth: the safe client and the OpenCV reader, with a fake Hub.  [FakeResponse, FakeCapture]
 - `test_storage_local.py` - StorageKey validation and LocalStorageProvider containment (traversal, junctions, overwrite).
 - `test_templates_domain.py` - Template registry: approved coordinates, invariants and frame requirements.
 - `test_theme_fixture.py` - The frontend test fixture of the theme catalogue matches the real backend catalogue.
@@ -507,6 +508,7 @@ Find a file here first, then open only that file or section: `rg` the name, read
 
 - `camera.test.ts` - (no header line - add one)  [StubStream]
 - `camera.ts` - * The booth's camera, behind one small port.
+- `turn.ts` - * Turn the browser camera by 90 / 180 / 270 degrees, for a camera mounted sideways.
 
 ## frontend/src/shared/config/
 

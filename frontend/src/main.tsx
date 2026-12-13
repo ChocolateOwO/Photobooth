@@ -10,12 +10,16 @@ import { createAdminApiClient } from './shared/api/adminClient'
 import { createApiClient } from './shared/api/client'
 import { captureDeviceKeyFromFragment, createStorageDeviceKeyStore } from './shared/api/deviceKey'
 
+import { installCameraTurn } from './shared/camera/turn'
 import { buildInstance } from './shared/config/instance'
 
 const root = document.getElementById('root')
 if (root === null) {
   throw new Error('root element missing')
 }
+
+// A camera mounted sideways (?cameraTurn=270). Read before the address is rewritten.
+installCameraTurn()
 
 // Capture the pairing device key before anything else can read or log the URL.
 const deviceKeys = createStorageDeviceKeyStore(buildInstance)
