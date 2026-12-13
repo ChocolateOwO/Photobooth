@@ -450,6 +450,7 @@ Find a file here first, then open only that file or section: `rg` the name, read
 - `kiosk.ts` - (no header line - add one)
 - `stickerGesture.test.ts` - (no header line - add one)
 - `stickerGesture.ts` - (no header line - add one)
+- `useActivityToolbarTheme.ts` - Shares the booth's colours and background with the MICE Hub's activity toolbar when the booth runs embedded.
 - `useIdleTimeout.ts` - (no header line - add one)
 
 ## frontend/src/features/system/

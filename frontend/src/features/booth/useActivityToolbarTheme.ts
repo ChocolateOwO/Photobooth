@@ -1,3 +1,5 @@
+/** Shares the booth's colours and background with the MICE Hub's activity toolbar when the booth runs embedded. */
+
 import { useEffect } from 'react'
 
 /** The Hub owns the reserved navigation row when it embeds this booth. */
