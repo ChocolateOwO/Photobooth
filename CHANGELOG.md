@@ -1,5 +1,7 @@
 # Changelog
 
+- CI: quick-qc runs on every pull request and on main (backend lint, types, import rules, unit tests, OpenAPI contract; frontend typecheck, eslint, vitest, build).
+
 ## 2026-12-05 · Codex
 
 - Use device-neutral camera and pairing labels for phones, tablets, computers and TVs.
