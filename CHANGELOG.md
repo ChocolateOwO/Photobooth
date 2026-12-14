@@ -1,5 +1,6 @@
 # Changelog
 
+- Share the active booth palette with the MICE activity toolbar in embedded mode.
 - Bring back two Photobooth features that Photobooth-APOE lacks: the opt-in sideways camera turn (`?cameraTurn=90|180|270`) and the unit tests for the Hub cameras.
 - Improve the Photobooth title contrast and keep the start screen within the viewport on portrait and landscape displays.
 

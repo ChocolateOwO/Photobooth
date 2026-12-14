@@ -476,6 +476,7 @@ Find a file here first, then open only that file or section: `rg` the name, read
 - `kiosk.ts` - (no header line - add one)
 - `stickerGesture.test.ts` - (no header line - add one)
 - `stickerGesture.ts` - (no header line - add one)
+- `useActivityToolbarTheme.ts` - Shares the booth's colours and backdrop with the MICE activity toolbar when the Hub embeds this booth.
 - `useBackToActivities.ts` - (no header line - add one)
 - `useIdleTimeout.ts` - (no header line - add one)
 

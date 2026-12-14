@@ -9,6 +9,7 @@ import { useBoothZoom } from './boothZoom'
 import { useBoothServices } from './boothServices'
 import { BackToActivities } from './BackToActivities'
 import { BoothFooter, type FooterMark } from './BoothFooter'
+import { useActivityToolbarTheme } from './useActivityToolbarTheme'
 import { useBackToActivities } from './useBackToActivities'
 import { useKioskMode, useServerReachable } from './kiosk'
 import styles from './BoothShell.module.css'
@@ -34,6 +35,7 @@ export function BoothShell({ children, tokens, startBackground, withMark = true 
    * has the large logo already. */
   withMark?: boolean
 }) {
+  useActivityToolbarTheme()
   useEnterImmersive()
   const { zoom, tall } = useBoothZoom()
   const api = useApiClient()
