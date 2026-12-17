@@ -428,7 +428,7 @@ export function CapturePage({ camera: given }: CapturePageProps = {}) {
     session.retake_limit === 'total'
       ? visitRetakesLeft
       : Math.max(0, session.retakes_per_photo - (shot.attempt_no - 1))
-  const allRetakesLeft = Math.min(...session.shots.map(retakesLeft))
+  const allRetakesLeft = session.shots.length ? Math.min(...session.shots.map(retakesLeft)) : 0
   // The light stays on from the first photo's countdown until the last photo is taken: it going
   // out tells the guest the photos are done.
   const lit = !complete && !problem && (taken > 0 || phase !== 'ready')

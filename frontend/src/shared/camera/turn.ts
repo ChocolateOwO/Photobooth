@@ -23,13 +23,27 @@ async function turnStream(source: MediaStream, deg: number): Promise<MediaStream
   video.playsInline = true
   video.srcObject = source
   await video.play()
+  if (!video.videoWidth || !video.videoHeight) {
+    // Chromium can resolve play() before it knows the picture size.
+    await new Promise<void>((done) => {
+      video.addEventListener('loadedmetadata', () => done(), { once: true })
+      window.setTimeout(done, 2000)
+    })
+  }
+  if (!video.videoWidth || !video.videoHeight) {
+    video.srcObject = null
+    return source
+  }
   const width = video.videoWidth
   const height = video.videoHeight
   const canvas = document.createElement('canvas')
   canvas.width = deg === 180 ? width : height
   canvas.height = deg === 180 ? height : width
   const pen = canvas.getContext('2d')
-  if (!pen) return source
+  if (!pen) {
+    video.srcObject = null
+    return source
+  }
   const draw = () => {
     pen.setTransform(1, 0, 0, 1, 0, 0)
     pen.translate(canvas.width / 2, canvas.height / 2)
@@ -40,7 +54,11 @@ async function turnStream(source: MediaStream, deg: number): Promise<MediaStream
   const timer = window.setInterval(draw, 33)
   const out = canvas.captureStream(30)
   const turned = out.getVideoTracks()[0]
-  if (!turned) return source
+  if (!turned) {
+    window.clearInterval(timer)
+    video.srcObject = null
+    return source
+  }
   Object.defineProperty(turned, 'label', { value: track.label })
   const stop = turned.stop.bind(turned)
   turned.stop = () => {

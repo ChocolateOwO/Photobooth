@@ -48,6 +48,7 @@ def configure_logging(logs_dir: Path | None, level: int = logging.INFO) -> None:
     root.setLevel(level)
     for handler in list(root.handlers):
         root.removeHandler(handler)
+        handler.close()
 
     formatter = logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
     redactor = RedactingFilter()
