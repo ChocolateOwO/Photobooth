@@ -157,7 +157,7 @@ def download_all(
                 info = zipfile.ZipInfo(
                     download_name(position, len(contents)),
                     date_time=(
-                        stamp.year,
+                        max(1980, stamp.year),  # ZIP dates start at 1980
                         stamp.month,
                         stamp.day,
                         stamp.hour,
