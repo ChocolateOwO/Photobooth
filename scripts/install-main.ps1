@@ -279,7 +279,7 @@ try {
     $logs = Join-Path $MainRoot 'data\logs'
     $env:PHOTOBOOTH_GIT_COMMIT = $full
     try {
-        $script:started = Start-Process -FilePath $python -WorkingDirectory $mainApp -PassThru -WindowStyle Minimized `
+        $script:started = Start-Process -FilePath $python -WorkingDirectory $mainApp -PassThru -WindowStyle Hidden `
             -ArgumentList (@('-m', 'photobooth', 'serve', '--env-file', "`"$envFile`"", '--expect-root', "`"$MainRoot`"", '--expect-profile', 'prod')) `
             -RedirectStandardOutput (Join-Path $logs 'install-console.out.log') -RedirectStandardError (Join-Path $logs 'install-console.err.log')
     }
