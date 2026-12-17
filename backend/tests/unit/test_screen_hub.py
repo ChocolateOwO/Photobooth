@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 import urllib.request
 from typing import Any, ClassVar
 
@@ -226,3 +227,52 @@ def test_an_unknown_hub_camera_or_a_hub_that_is_off_is_unavailable(
     with pytest.raises(CameraUnavailableError):
         cameras.frame(HUB_CAMERA_INDEX_BASE + 7, None)
     assert len(asked) == 1  # a Hub with nothing to give is not asked for every picture
+
+
+class _SlowCapture:
+    """A camera that takes a moment to read and records when it is let go."""
+
+    opened: ClassVar[list[_SlowCapture]] = []
+
+    def __init__(self, source: object, *_: object) -> None:
+        self.source = source
+        self.released = False
+        _SlowCapture.opened.append(self)
+
+    def isOpened(self) -> bool:  # noqa: N802 - OpenCV's own name
+        return True
+
+    def set(self, *_: object) -> None:
+        return None
+
+    def read(self) -> tuple[bool, Any]:
+        time.sleep(0.05)
+        return True, np.zeros((4, 4, 3), dtype=np.uint8)
+
+    def release(self) -> None:
+        self.released = True
+
+
+def test_close_returns_only_after_the_camera_is_released(monkeypatch: pytest.MonkeyPatch) -> None:
+    _SlowCapture.opened = []
+    monkeypatch.setattr(opencv_module.cv2, "VideoCapture", _SlowCapture)
+    cameras = OpenCvCameras()
+    cameras.frame(0, None)
+    cameras.close()
+    assert _SlowCapture.opened
+    assert all(capture.released for capture in _SlowCapture.opened)
+
+
+def test_a_reader_is_replaced_when_its_source_changes(monkeypatch: pytest.MonkeyPatch) -> None:
+    _SlowCapture.opened = []
+    monkeypatch.setattr(opencv_module.cv2, "VideoCapture", _SlowCapture)
+    cameras = OpenCvCameras()
+    first = cameras._reader(7, "http://127.0.0.1:1/a")
+    assert cameras._reader(7, "http://127.0.0.1:1/a") is first
+    first.latest()
+    second = cameras._reader(7, "http://127.0.0.1:1/b")
+    assert second is not first
+    assert _SlowCapture.opened[0].released
+    second.latest()
+    assert _SlowCapture.opened[-1].source == "http://127.0.0.1:1/b"
+    cameras.close()
