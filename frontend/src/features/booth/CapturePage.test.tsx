@@ -488,6 +488,20 @@ describe('CapturePage (booth)', () => {
     expect(screen.getByTestId('capture-progress')).toHaveTextContent('Photo 1 of 2')
   })
 
+  it('a retry that fails stops the camera it was replacing', async () => {
+    renderCapture(server(visit({ expected_captures: 2 })).handler)
+    await screen.findByTestId('capture-progress')
+    camera.alive = false
+    await oneShot()
+    expect(await screen.findByRole('alert')).toHaveTextContent('The camera was disconnected')
+    expect(camera.stopped).toBe(0)
+
+    camera.failWith = new CameraError('missing', 'No camera is connected to this booth.')
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(camera.opened).toBe(2))
+    await waitFor(() => expect(camera.stopped).toBe(1))
+  })
+
   it('a photo that does not reach the booth can be sent again under the same key', async () => {
     const booth = server(visit({ expected_captures: 1 }))
     let fail = true

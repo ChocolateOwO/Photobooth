@@ -179,6 +179,9 @@ export function CapturePage({ camera: given }: CapturePageProps = {}) {
         setProblem(null)
       } catch (error) {
         if (!alive) return
+        viewRef.current?.stop() // a failed retry must not leave the old picture loop running
+        viewRef.current = null
+        setLive(null)
         const trouble = error instanceof CameraError ? error.problem : 'failed'
         setProblem({ text: cameraMessage(trouble), kind: trouble })
         // Ready to try again as soon as a camera answers (P67-003).

@@ -36,6 +36,7 @@ CAPTURE_HEIGHT = 2160
 JPEG_QUALITY = 92
 PROBE_LIMIT = 6
 IDLE_SECONDS = 20.0
+RELEASE_SECONDS = 1.0  # how long to wait for a stopped reader to let go of its camera
 FIRST_FRAME_SECONDS = 5.0
 STALE_SECONDS = 2.0
 LIST_CACHE_SECONDS = 30.0
@@ -101,6 +102,10 @@ class _Reader:
 
     def stop(self) -> None:
         self._stop.set()
+
+    def join(self, timeout: float) -> None:
+        """Wait for the camera to be released (the thread releases it as it ends)."""
+        self._thread.join(timeout)
 
     def touch(self) -> None:
         with self._lock:
@@ -172,10 +177,18 @@ class OpenCvCameras:
     def _reader(self, index: int, source: str | None = None) -> _Reader:
         with self._lock:
             reader = self._readers.get(index)
-            if reader is None or not reader.alive():
-                reader = _Reader(index, source)
-                self._readers[index] = reader
-            return reader
+            if reader is not None and reader.alive() and reader._source == source:
+                return reader
+        if reader is not None:
+            # Another source now sits behind this index (or the reader died): let go first.
+            reader.stop()
+            reader.join(RELEASE_SECONDS)
+        with self._lock:
+            current = self._readers.get(index)
+            if current is None or current is reader:
+                current = _Reader(index, source)
+                self._readers[index] = current
+            return current
 
     def _hub_cameras(self) -> dict[int, HubCamera]:
         if self._hub is None:
@@ -254,9 +267,13 @@ class OpenCvCameras:
 
     def close(self) -> None:
         with self._lock:
-            for reader in self._readers.values():
-                reader.stop()
+            readers = list(self._readers.values())
             self._readers.clear()
+        for reader in readers:
+            reader.stop()
+        deadline = time.monotonic() + RELEASE_SECONDS
+        for reader in readers:
+            reader.join(max(0.0, deadline - time.monotonic()))
 
 
 class JsonCameraChoiceStore:
