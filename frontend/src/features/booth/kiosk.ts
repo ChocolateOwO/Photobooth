@@ -93,28 +93,36 @@ export const CHECK_DEADLINE_MS = 4000
  * deadline is a miss, and a new check never starts while one is still out, so a late answer can
  * not override a newer one (P12-R2). `check` should be cheap (the health route).
  */
-export function useServerReachable(check: () => Promise<unknown>): boolean {
+export function useServerReachable(
+  check: (signal: AbortSignal) => Promise<unknown>,
+  lastContact?: () => number,
+): boolean {
   const [online, setOnline] = useState(true)
   const misses = useRef(0)
-  const latest = useRef(check)
+  const latest = useRef({ check, lastContact })
   useEffect(() => {
-    latest.current = check
+    latest.current = { check, lastContact }
   })
   useEffect(() => {
     let alive = true
-    let checking = false
+    let active: AbortController | undefined
     const probe = async () => {
-      if (checking) return
-      checking = true
+      if (active) return
+      const controller = new AbortController()
+      active = controller
       // Neither promise can fail: an error answer is simply not a healthy one.
-      const answer = latest.current().then(
+      const answer = latest.current.check(controller.signal).then(
         () => true,
         () => false,
       )
-      const healthy = (await settleWithin(answer, CHECK_DEADLINE_MS)) === 'done' && (await answer)
-      checking = false
+      const settled = await settleWithin(answer, CHECK_DEADLINE_MS)
+      if (settled === 'late') controller.abort()
+      active = undefined
       if (!alive) return
-      if (healthy) {
+      const healthy = settled === 'done' && (await answer)
+      const contacted = (latest.current.lastContact?.() ?? Number.NEGATIVE_INFINITY)
+        >= Date.now() - CHECK_EVERY_MS
+      if (healthy || contacted) {
         misses.current = 0
         setOnline(true)
       } else {
@@ -128,6 +136,7 @@ export function useServerReachable(check: () => Promise<unknown>): boolean {
     window.addEventListener('online', lost)
     return () => {
       alive = false
+      active?.abort()
       window.clearInterval(timer)
       window.removeEventListener('offline', lost)
       window.removeEventListener('online', lost)

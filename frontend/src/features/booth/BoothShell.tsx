@@ -43,7 +43,7 @@ export function BoothShell({ children, tokens, startBackground, withMark = true 
   useKioskMode(!booth.isTest)
   // Any check that is not a healthy answer in time is a miss: no answer at all, a proxy in front
   // of a stopped server (it answers 502), or a server whose database does not answer (503).
-  const online = useServerReachable(api.health)
+  const online = useServerReachable(api.health, api.lastContact)
   // The client's mark at the bottom comes with the event: the menu every booth screen has
   // already loaded (read from the cache; the screen itself re-renders when it changes).
   const queries = useContext(QueryClientContext)

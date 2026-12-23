@@ -39,10 +39,18 @@ export function createApiClient(
   fetcher: Fetcher = (input, init) => fetch(input, init),
   deviceKeys: DeviceKeyStore = noDeviceKey,
 ) {
-  async function getJson<T>(path: string): Promise<T> {
-    const response = await fetcher(path, {
+  let lastContact = Number.NEGATIVE_INFINITY
+  async function request(path: string, init?: RequestInit): Promise<Response> {
+    const response = await fetcher(path, init)
+    if (response.ok) lastContact = Date.now()
+    return response
+  }
+
+  async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+    const response = await request(path, {
       headers: { Accept: 'application/json', ...boothHeaders(deviceKeys) },
       credentials: 'same-origin',
+      ...(signal ? { signal, cache: 'no-store' } as const : {}),
     })
     if (!response.ok) {
       throw new ApiError(response.status, `GET ${path} failed with ${response.status}`)
@@ -59,7 +67,7 @@ export function createApiClient(
     if (!key) {
       throw new ApiError(401, 'kiosk is not paired in this browser')
     }
-    const response = await fetcher(path, {
+    const response = await request(path, {
       method: 'POST',
       credentials: 'same-origin',
       headers: {
@@ -84,6 +92,7 @@ export function createApiClient(
     path: string,
     fields: Record<string, string>,
     photo: Blob,
+    signal?: AbortSignal,
   ): Promise<CaptureResult> {
     const key = deviceKeys.get()
     if (!key) {
@@ -92,11 +101,12 @@ export function createApiClient(
     const form = new FormData()
     for (const [name, value] of Object.entries(fields)) form.append(name, value)
     form.append('file', photo, 'photo.jpg')
-    const response = await fetcher(path, {
+    const response = await request(path, {
       method: 'POST',
       credentials: 'same-origin',
       headers: { Accept: 'application/json', [DEVICE_KEY_HEADER]: key, ...boothHeaders(deviceKeys) },
       body: form,
+      ...(signal ? { signal } : {}),
     })
     if (response.status === 401 || response.status === 403) {
       deviceKeys.clear()
@@ -108,7 +118,10 @@ export function createApiClient(
   }
 
   return {
-    health: () => getJson<HealthResponse>('/api/health'),
+    health: (signal?: AbortSignal) => getJson<HealthResponse>('/api/health', signal),
+    lastContact: () => lastContact,
+    cameraFrame: (path: string, signal?: AbortSignal) =>
+      request(path, { credentials: 'same-origin', cache: 'no-store', ...(signal ? { signal } : {}) }),
     version: () => getJson<VersionResponse>('/api/version'),
     kioskStatus: () => getJson<KioskStatusResponse>('/api/kiosk/status'),
     hasDeviceKey: () => deviceKeys.get() !== null,
@@ -132,6 +145,7 @@ export function createApiClient(
       sessionId: string,
       photo: Blob,
       shot: { index: number; attempt: number; idempotencyKey: string },
+      signal?: AbortSignal,
     ) =>
       postCapture(
         `/api/booth/sessions/${sessionId}/captures`,
@@ -141,6 +155,7 @@ export function createApiClient(
           attempt_no: String(shot.attempt),
         },
         photo,
+        signal,
       ),
     /** One photo of this visit, for the screen that took it (a same-origin <img> source). */
     captureImageUrl: (sessionId: string, captureId: string, version?: string) =>

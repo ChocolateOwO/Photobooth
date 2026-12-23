@@ -4,6 +4,7 @@ import { ApiError, type BoothSessionState, type ShotState } from '../../shared/a
 import { useApiClient } from '../../shared/api/ApiClientContext'
 import {
   CameraError,
+  PC_PHOTO_BUDGET_MS,
   cameraMessage,
   chooseCamera,
   rememberedCamera,
@@ -36,9 +37,31 @@ import { newKey } from '../../shared/random/newKey'
  * of the finished print rather than something baked into the original.
  */
 
-type Phase = 'starting' | 'ready' | 'counting' | 'flash' | 'sending' | 'between' | 'complete'
+type Phase = 'starting' | 'ready' | 'counting' | 'taking' | 'sending' | 'between' | 'complete'
 
-const FLASH_MS = 220
+// Longer than the PC camera's own tries (PC_PHOTO_BUDGET_MS), so it gives up first and says why.
+const SHOT_DEADLINE_MS = PC_PHOTO_BUDGET_MS + 4000
+const SAVE_DEADLINE_MS = 12000
+
+async function beforeDeadline<T>(
+  work: (signal: AbortSignal) => Promise<T>,
+  ms: number,
+  timedOut: () => Error = () => new Error('The photo operation timed out.'),
+): Promise<T> {
+  const controller = new AbortController()
+  let timer: number | undefined
+  const deadline = new Promise<never>((_, reject) => {
+    timer = window.setTimeout(() => {
+      reject(timedOut())
+      controller.abort()
+    }, ms)
+  })
+  try {
+    return await Promise.race([work(controller.signal), deadline])
+  } finally {
+    window.clearTimeout(timer)
+  }
+}
 const BETWEEN_SHOTS_MS = 900
 /** How often the booth checks whether anybody is still there. */
 const IDLE_CHECK_MS = 1000
@@ -83,7 +106,7 @@ export function CapturePage({ camera: given }: CapturePageProps = {}) {
   // The photo waiting for its answer. A retry sends these very bytes again under the same key,
   // so a lost answer never turns into a second (different) photo (P67-002).
   const pending = useRef<PendingPhoto | null>(null)
-  const camera = useMemo(() => given ?? chooseCamera(), [given])
+  const camera = useMemo(() => given ?? chooseCamera(undefined, api.cameraFrame), [api, given])
 
   const clearTimers = useCallback(() => {
     for (const timer of timers.current) window.clearTimeout(timer)
@@ -219,13 +242,17 @@ export function CapturePage({ camera: given }: CapturePageProps = {}) {
         setPhase('ready')
         return
       }
-      setPhase('flash')
+      setPhase('taking')
       try {
         waiting = {
           shot: shot.shot_index,
           attempt: shot.attempt_no,
           key: newKey(),
-          photo: await view.photo(),
+          photo: await beforeDeadline(
+            () => view.photo(),
+            SHOT_DEADLINE_MS,
+            () => new CameraError('slow', cameraMessage('slow')),
+          ),
         }
       } catch (error) {
         const trouble = error instanceof CameraError ? error.problem : 'failed'
@@ -237,11 +264,15 @@ export function CapturePage({ camera: given }: CapturePageProps = {}) {
     }
     setPhase('sending')
     try {
-      const result = await api.sendCapture(session.id, waiting.photo, {
-        index: waiting.shot,
-        attempt: waiting.attempt,
-        idempotencyKey: waiting.key,
-      })
+      const photo = waiting
+      const result = await beforeDeadline(
+        (signal) => api.sendCapture(session.id, photo.photo, {
+          index: photo.shot,
+          attempt: photo.attempt,
+          idempotencyKey: photo.key,
+        }, signal),
+        SAVE_DEADLINE_MS,
+      )
       pending.current = null
       seenSomebody() // a photo was taken: somebody is still at the booth
       setSession(result.session)
@@ -284,7 +315,6 @@ export function CapturePage({ camera: given }: CapturePageProps = {}) {
     }
     later(() => {
       void sendPhoto()
-      later(() => undefined, FLASH_MS)
     }, seconds * 1000)
   }, [clearTimers, later, live, next, problem, sendPhoto, session])
 
@@ -522,9 +552,9 @@ export function CapturePage({ camera: given }: CapturePageProps = {}) {
                 {taken === 0 ? 'Start' : `Start photo ${next?.shot_index ?? Math.min(taken + 1, total)}`}
               </EventButton>
             )}
-            {phase === 'sending' && (
+            {(phase === 'taking' || phase === 'sending') && (
               <p className={styles.working} role="status">
-                Keeping that one…
+                {phase === 'taking' ? 'Taking the photo…' : 'Saving the photo…'}
               </p>
             )}
             {problem && (

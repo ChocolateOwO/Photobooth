@@ -12,6 +12,7 @@ export type CameraProblem =
   | 'missing' // no camera on this machine
   | 'in-use' // another program holds the camera
   | 'lost' // the camera went away while the booth was using it
+  | 'slow' // the camera (or the PC behind it) did not answer in time
   | 'insecure' // browsers only give cameras to secure pages
   | 'failed' // anything else
 
@@ -73,6 +74,8 @@ export function cameraMessage(problem: CameraProblem): string {
       return 'Another program is using the camera. Close it, then try again.'
     case 'lost':
       return 'The camera was disconnected.'
+    case 'slow':
+      return 'The camera is slow to answer. Try again.'
     case 'insecure':
       return 'The booth must be opened on this machine (127.0.0.1) for the camera to work.'
     default:
@@ -238,12 +241,19 @@ export class TestCamera implements CameraSource {
 const PC_FRAME_PATH = '/api/booth/camera/frame.jpg'
 const PC_PREVIEW_PAUSE_MS = 60
 const PC_RETRY_PAUSE_MS = 500
-const PC_PREVIEW_LOST_MS = 3500
+// The NUC is busy while it saves and renders a photo; a pause that long in the pictures is not a
+// lost camera. Only a real silence (this long) says so.
+const PC_PREVIEW_LOST_MS = 20000
 const PC_SHOT_RETRY_MS = 250
+/** One try at the full photo may take this long before it is dropped and asked for again. */
+const PC_SHOT_TRY_MS = 5000
+const PC_SHOT_TRIES = 3
+/** The longest a photo from the PC's camera can take: every try, and the pauses between them. */
+export const PC_PHOTO_BUDGET_MS = PC_SHOT_TRIES * (PC_SHOT_TRY_MS + PC_SHOT_RETRY_MS)
 
 const pause = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
 
-type FrameFetcher = (path: string) => Promise<Response>
+type FrameFetcher = (path: string, signal?: AbortSignal) => Promise<Response>
 
 /**
  * The booth PC's own camera, for a booth screen on another device (a TV's browser on the LAN).
@@ -257,7 +267,8 @@ export class PcCamera implements CameraSource {
   private readonly fetchFrame: FrameFetcher
 
   constructor(
-    fetcher: FrameFetcher = (path) => fetch(path, { credentials: 'same-origin', cache: 'no-store' }),
+    fetcher: FrameFetcher = (path, signal) =>
+      fetch(path, { credentials: 'same-origin', cache: 'no-store', ...(signal ? { signal } : {}) }),
   ) {
     this.fetchFrame = fetcher
   }
@@ -266,11 +277,13 @@ export class PcCamera implements CameraSource {
     return [{ id: 'pc-camera', label: 'Booth PC camera' }]
   }
 
-  private async still(preview: boolean): Promise<ImageBitmap> {
+  private async still(preview: boolean, signal?: AbortSignal): Promise<ImageBitmap> {
+    const path = preview ? `${PC_FRAME_PATH}?preview=true` : PC_FRAME_PATH
     let response: Response
     try {
-      response = await this.fetchFrame(preview ? `${PC_FRAME_PATH}?preview=true` : PC_FRAME_PATH)
+      response = await (signal ? this.fetchFrame(path, signal) : this.fetchFrame(path))
     } catch {
+      if (signal?.aborted) throw new CameraError('slow', cameraMessage('slow'))
       throw new CameraError('lost', cameraMessage('lost'))
     }
     if (response.status === 503) throw new CameraError('missing', cameraMessage('missing'))
@@ -278,19 +291,31 @@ export class PcCamera implements CameraSource {
     try {
       return await createImageBitmap(await response.blob())
     } catch {
+      if (signal?.aborted) throw new CameraError('slow', cameraMessage('slow'))
       throw new CameraError('failed', cameraMessage('failed'))
+    }
+  }
+
+  /** One try at the full picture: dropped (and so asked for again) when it takes too long. */
+  private async stillBeforeTimeout(): Promise<ImageBitmap> {
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => controller.abort(), PC_SHOT_TRY_MS)
+    try {
+      return await this.still(false, controller.signal)
+    } finally {
+      window.clearTimeout(timer)
     }
   }
 
   private async capture(): Promise<ImageBitmap> {
     for (let attempt = 1; ; attempt++) {
       try {
-        return await this.still(false)
+        return await this.stillBeforeTimeout()
       } catch (error) {
         if (
-          attempt === 3 ||
+          attempt === PC_SHOT_TRIES ||
           !(error instanceof CameraError) ||
-          (error.problem !== 'missing' && error.problem !== 'lost')
+          (error.problem !== 'missing' && error.problem !== 'lost' && error.problem !== 'slow')
         ) throw error
         await pause(PC_SHOT_RETRY_MS)
       }
@@ -340,6 +365,7 @@ export class PcCamera implements CameraSource {
         photoCanvas.height = picture.height || CAPTURE_HEIGHT
         drawCover(picture, picture.width, picture.height, photoCanvas)
         picture.close()
+        lastPreview = performance.now() // the camera just answered: it is not lost
         return toJpeg(photoCanvas)
       },
       stop() {
@@ -416,6 +442,9 @@ export function rememberCamera(deviceId: string | null): void {
  * drawn `TestCamera` above is never chosen here — automated tests hand it to a screen directly —
  * so a booth can never quietly photograph generated pictures.
  */
-export function chooseCamera(hostname: string = window.location.hostname): CameraSource {
-  return THIS_MACHINE.has(hostname) ? new HubAwareBrowserCamera() : new PcCamera()
+export function chooseCamera(
+  hostname = window.location.hostname,
+  fetcher?: FrameFetcher,
+): CameraSource {
+  return THIS_MACHINE.has(hostname) ? new HubAwareBrowserCamera(fetcher) : new PcCamera(fetcher)
 }

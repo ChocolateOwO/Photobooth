@@ -4,6 +4,7 @@ import {
   BrowserCamera,
   CAMERA_DEVICE_SETTING,
   CameraError,
+  PC_PHOTO_BUDGET_MS,
   PcCamera,
   TestCamera,
   cameraMessage,
@@ -81,6 +82,64 @@ describe('the booth camera', () => {
     } finally {
       view.stop()
       vi.unstubAllGlobals()
+    }
+  })
+
+  it('drops a full photo that hangs and asks for it again, instead of waiting for ever', async () => {
+    vi.useFakeTimers()
+    const bitmap = { width: 1920, height: 1080, close: vi.fn() } as unknown as ImageBitmap
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => bitmap))
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage: vi.fn(),
+    } as unknown as CanvasRenderingContext2D)
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((callback) => {
+      callback(new Blob(['full photo'], { type: 'image/jpeg' }))
+    })
+    let fullPhotoAsks = 0
+    const camera = new PcCamera((path, signal) => {
+      if (path.includes('?')) return Promise.resolve(new Response(new Blob(['jpeg'])))
+      if (++fullPhotoAsks > 1) return Promise.resolve(new Response(new Blob(['jpeg'])))
+      // The first ask never answers (a busy PC); it ends only when the booth drops it.
+      return new Promise<Response>((_, reject) => {
+        signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+      })
+    })
+    const view = await camera.open()
+    try {
+      const photo = view.photo()
+      await vi.advanceTimersByTimeAsync(6000)
+      expect((await photo).type).toBe('image/jpeg')
+      expect(fullPhotoAsks).toBe(2)
+    } finally {
+      view.stop()
+      vi.unstubAllGlobals()
+      vi.useRealTimers()
+    }
+  })
+
+  it("says 'slow' (not that the camera could not start) when every try hangs", async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 8, height: 8, close: vi.fn() })))
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage: vi.fn(),
+    } as unknown as CanvasRenderingContext2D)
+    const camera = new PcCamera((path, signal) => {
+      if (path.includes('?')) return Promise.resolve(new Response(new Blob(['jpeg'])))
+      return new Promise<Response>((_, reject) => {
+        signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+      })
+    })
+    const view = await camera.open()
+    try {
+      const photo = view.photo()
+      const outcome = expect(photo).rejects.toMatchObject({ problem: 'slow' })
+      await vi.advanceTimersByTimeAsync(PC_PHOTO_BUDGET_MS + 1000)
+      await outcome
+      expect(cameraMessage('slow')).toContain('slow to answer')
+    } finally {
+      view.stop()
+      vi.unstubAllGlobals()
+      vi.useRealTimers()
     }
   })
 

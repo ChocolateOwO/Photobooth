@@ -285,6 +285,24 @@ afterEach(() => {
 })
 
 describe('CapturePage (booth)', () => {
+  it('offers retry when the camera does not return a photo', async () => {
+    const open = camera.open.bind(camera)
+    vi.spyOn(camera, 'open').mockImplementation(async () => ({
+      ...await open(),
+      photo: () => new Promise<Blob>(() => {}),
+    }))
+    const { sent } = renderCapture(server().handler)
+    await screen.findByTestId('capture-progress')
+    await act(async () => { vi.advanceTimersByTime(400) })
+    await act(async () => { vi.advanceTimersByTime(3000) })
+    await act(async () => { vi.advanceTimersByTime(300) })
+    expect(screen.getByText('Taking the photo…')).toBeInTheDocument()
+    await act(async () => { vi.advanceTimersByTime(20000) })
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(screen.getByText('The camera is slow to answer. Try again.')).toBeInTheDocument()
+    expect(sent).toHaveLength(0)
+  })
+
   it('takes one photo per shot, counting down each time, and shows the progress', async () => {
     const booth = server(visit({ expected_captures: 2 }))
     const { sent } = renderCapture(booth.handler)
