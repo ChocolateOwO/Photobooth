@@ -1,0 +1,2 @@
+@AGENTS.md
+@MICE_AI_RULES.md
